@@ -2,15 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<link rel="icon" href="/favicon.ico?v=20261231-2130" sizes="any">
-<link rel="icon" href="/favicon.svg?v=20261231-2130" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261231-2130">
-<meta name="cd-build" content="20261231-2130">
+<link rel="icon" href="/favicon.ico?v=20261231-2210" sizes="any">
+<link rel="icon" href="/favicon.svg?v=20261231-2210" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261231-2210">
+<meta name="cd-build" content="20261231-2210">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ChannelDesk — Sign in</title>
-<link rel="stylesheet" href="/app.css?v=20261231-2130">
+<link rel="stylesheet" href="/app.css?v=20261231-2210">
 </head>
 <body data-page="login">
+<div id="boot" class="boot" role="status" aria-live="polite"><span class="sp"></span><span class="bt">Loading…</span></div>
+
 <div class="auth">
   <div class="auth-left">
     <div class="brand">
@@ -49,7 +51,11 @@
   document.getElementById('google-btn').href = API_BASE + '/auth/google';
   // If already signed in, skip the login screen.
   fetch(API_BASE + '/api/me', { credentials: 'include' }).then(function (r) { return r.json(); })
-    .then(function (d) { if (d.user) location.href = '/'; }).catch(function () {});
+    .then(function (d) {
+      if (d.user) { location.href = '/'; return; }
+      var b = document.getElementById('boot'); if (b) b.remove();
+    })
+    .catch(function () { var b = document.getElementById('boot'); if (b) b.remove(); });
 </script>
 </body>
 </html>

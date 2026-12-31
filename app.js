@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20261231-2130';
+  const BUILD = '20261231-2210';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -521,6 +521,8 @@
   });
 
   // ---------------------------------------------------------------- boot
+  function hideBoot() { const b = document.getElementById('boot'); if (b) b.remove(); }
+
   async function boot() {
     const page = document.body.dataset.page;
     const titles = { overview: 'Overview', uploads: 'Uploads', calendar: 'Calendar', channels: 'Channels', channel: 'Channel', analytics: 'Analytics', connect: 'Connect channels', 'log-upload': 'Log upload' };
@@ -541,6 +543,7 @@
       $('#content').innerHTML = '<section class="panel"><p class="note-line">Could not load: ' + esc(e.message) + '</p></section>';
       console.error(e);
     }
+    hideBoot();
   }
 
   document.addEventListener('DOMContentLoaded', boot);

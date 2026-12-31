@@ -531,3 +531,9 @@ input.inp:focus,select.inp:focus,textarea.inp:focus{outline:none;border-color:va
 .btn:disabled{opacity:.6;cursor:default}
 
 .sidebuild{font-size:10px;color:var(--faint);padding:0 2px 0 10px}
+
+/* ---------- boot loading state ---------- */
+.boot{position:fixed;inset:0;z-index:9999;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+.boot .sp{width:26px;height:26px;border-radius:50%;border:3px solid #E6E8EC;border-top-color:#0F62FE;animation:cdspin .8s linear infinite}
+.boot .bt{font-size:12.5px;color:#69707B;letter-spacing:.01em}
+@keyframes cdspin{to{transform:rotate(360deg)}}

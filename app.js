@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20261231-2350';
+  const BUILD = '20270101-0030';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -96,7 +96,8 @@
       '</nav></div>' +
       '<div class="sidenote"><span class="k">Next up</span><b id="nextup-title">—</b><span class="m" id="nextup-meta">—</span></div>' +
       '<div class="sidefoot"><span class="avatar">' + esc((user && user.name ? user.name : 'U').slice(0, 2).toUpperCase()) + '</span>' +
-      '<span class="who"><b>' + esc((user && user.name) || 'Signed in') + '</b><span id="user-channels">—</span></span></div>' +
+      '<span class="who"><b>' + esc((user && user.name) || 'Signed in') + '</b><span id="user-channels">—</span></span>' +
+      '<a class="signout" id="signout" href="' + esc(API_BASE) + '/auth/logout" title="Sign out">Sign out</a></div>' +
       '<div class="sidebuild">v0.2.0 · build ' + BUILD + '</div>';
 
     top.innerHTML =

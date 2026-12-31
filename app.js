@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270101-1500';
+  const BUILD = '20270101-1530';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -630,6 +630,8 @@
       api('/api/channels')
     ]);
     const c = $('#content');
+    const pickedCh = chs.channels.filter(function (x) { return String(x.id) === sel; })[0];
+    const scope = pickedCh ? pickedCh.name : 'All channels';
     const maxCh = Math.max.apply(null, d.byChannel.map((x) => Number(x.uploads)).concat([1]));
     const picker = '<div class="filters">' +
       (chs.channels.length > 1

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270101-0410';
+  const BUILD = '20270101-0450';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -444,7 +444,7 @@
       catch (e) { alert(e.message); this.disabled = false; this.textContent = 'Sync now'; }
     };
     $('#disconnect').onclick = async function () {
-      if (!confirm('Disconnect ' + ch.name + '? Its uploads stay in the planner.')) return;
+      if (!confirm('Disconnect ' + ch.name + '? Its synced uploads and analytics will be removed from ChannelDesk.')) return;
       await api('/api/channels/' + ch.id, { method: 'DELETE' });
       location.href = '/channels.html';
     };

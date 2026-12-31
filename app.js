@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270101-0230';
+  const BUILD = '20270101-0310';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -146,6 +146,41 @@
   function labelsHTML(weekly) {
     return weekly.map((w) => '<span>' + esc(w.label) + '</span>').join('');
   }
+  function fmtDur(sec) {
+    sec = Math.round(Number(sec || 0));
+    if (!sec) return '—';
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60;
+    return h ? h + ':' + String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0')
+      : m + ':' + String(x).padStart(2, '0');
+  }
+  function fmtWatch(sec) {
+    sec = Number(sec || 0);
+    if (sec >= 3600) return (sec / 3600).toFixed(1).replace(/\.0$/, '') + ' hrs';
+    if (sec >= 60) return Math.round(sec / 60) + ' min';
+    return sec + ' sec';
+  }
+  function pct(v) { return (Math.round(Number(v || 0) * 10) / 10) + '%'; }
+  function irow(label, val) { return '<div class="irow"><span>' + label + '</span><b>' + val + '</b></div>'; }
+  const BD_TITLES = { traffic_source: 'Traffic source', age_gender: 'Age & gender', country: 'Country', device: 'Device' };
+  function bdLabel(kind, label) {
+    if (kind === 'age_gender') {
+      return String(label).replace('age', '').replace('gender', ' · ')
+        .replace(/^([0-9]+-[0-9]+)/, '$1 ').replace('· ', '· ').trim();
+    }
+    return String(label).replace(/_/g, ' ').toLowerCase().replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); });
+  }
+  function breakdownHTML(kind, rows) {
+    const list = (rows || []).slice().sort(function (a, b) { return b.views - a.views; }).slice(0, 8);
+    const max = Math.max.apply(null, list.map(function (r) { return r.views; }).concat([1]));
+    return '<div class="bdhead">' + esc(BD_TITLES[kind] || kind) + '</div>' + list.map(function (r) {
+      return '<div class="hrow"><span class="hl">' + esc(bdLabel(kind, r.label)) + '</span>' +
+        '<span class="htrack"><i style="width:' + Math.round((r.views / max) * 100) + '%"></i></span>' +
+        '<span class="hv">' + num(r.views) + '</span></div>';
+    }).join('');
+  }
+  function thumbHTML(u) {
+    return u.thumbnail_url ? '<img class="uthumb" src="' + esc(u.thumbnail_url) + '" alt="" loading="lazy">' : '';
+  }
   function kpiCard(label, value, sub) {
     return '<div class="kpi"><span class="lbl">' + esc(label) + '</span><span class="val">' + esc(value) + '</span>' +
       (sub ? '<span class="delta">' + esc(sub) + '</span>' : '') + '</div>';
@@ -204,8 +239,11 @@
       const d = await api('/api/uploads?' + q.toString());
       $('#count').textContent = d.uploads.length + ' upload' + (d.uploads.length === 1 ? '' : 's');
       $('#rows').innerHTML = d.uploads.length ? d.uploads.map((u) =>
-        '<div class="trow t4"><div class="c-title"><b>' + esc(u.title) + '</b><span>' +
-        (u.format ? u.format[0].toUpperCase() + u.format.slice(1) : 'Video') + ' · ' + (u.publish_at ? daysAgo(u.publish_at) : '—') + '</span></div>' +
+        '<div class="trow t4"><div class="c-title">' + thumbHTML(u) + '<div class="ctxt"><b>' + esc(u.title) + '</b><span>' +
+        (u.format ? u.format[0].toUpperCase() + u.format.slice(1) : 'Video') +
+        (u.duration_seconds ? ' · ' + fmtDur(u.duration_seconds) : '') +
+        ' · ' + (u.publish_at ? daysAgo(u.publish_at) : '—') +
+        (u.likes || u.comments ? ' · ' + num(u.likes) + ' likes · ' + num(u.comments) + ' comments' : '') + '</span></div></div>' +
         '<div class="c-ch"><span class="ch">' + dot(u.platform) + esc(u.channel || '—') + '</span></div>' +
         '<div class="c-views">' + (u.status === 'published' ? num(u.views) : '—') + '</div>' +
         '<div class="c-status">' + statusPill(u.status) + '</div></div>').join('')
@@ -324,18 +362,27 @@
     document.title = 'ChannelDesk — ' + ch.name;
     const h1 = document.querySelector('#topbar h1'); if (h1) h1.textContent = ch.name;
     const isYt = ch.platform === 'youtube';
+    const ins = d.insights || {};
+    const bd = d.breakdown || {};
+    const chMeta = [ch.country,
+      ch.channel_created_at ? 'Joined ' + fmtDate(ch.channel_created_at) : null,
+      ch.total_views ? num(ch.total_views) + ' total views' : null,
+      ch.video_count ? num(ch.video_count) + ' videos' : null
+    ].filter(Boolean).join(' · ');
 
     c.innerHTML =
       '<section class="panel chhead">' +
-      '<span class="chavatar ' + pclass(ch.platform) + '">' + esc((ch.name || '?').slice(0, 2).toUpperCase()) + '</span>' +
-      '<div class="chid">' + platPill(ch.platform) + '<h2>' + esc(ch.name) + '</h2><p>' + esc(ch.handle || '') + '</p></div>' +
+      '<span class="chavatar ' + pclass(ch.platform) + '">' + (ch.avatar ? '<img src="' + esc(ch.avatar) + '" alt="">' : esc((ch.name || '?').slice(0, 2).toUpperCase())) + '</span>' +
+      '<div class="chid">' + platPill(ch.platform) + '<h2>' + esc(ch.name) + '</h2><p>' + esc(ch.handle || '') + '</p>' +
+      (ch.description ? '<p class="chdesc">' + esc(ch.description) + '</p>' : '') +
+      (chMeta ? '<p class="chmeta">' + esc(chMeta) + '</p>' : '') + '</div>' +
       '<div class="chacts"><span class="pill ok">Connected</span>' +
       '<button class="btn btn-ghost" id="sync-btn">Sync now</button>' +
       '<button class="iconbtn" id="disconnect" title="Disconnect">' + ICON.dots + '</button></div>' +
       '<div class="chstats">' +
       '<div><b>' + shortNum(ch.followers) + '</b><span>' + (isYt ? 'subscribers' : 'followers') + '</span></div>' +
       '<div><b>' + num(ch.uploads_month) + '</b><span>uploads this month</span></div>' +
-      '<div><b>' + num(d.insights.reach) + '</b><span>reach · last 30 days</span></div>' +
+      '<div><b>' + num(isYt ? ins.views : ins.reach) + '</b><span>' + (isYt ? 'views · last 30 days' : 'reach · last 30 days') + '</span></div>' +
       '<div><b>' + (ch.last_upload ? fmtDate(ch.last_upload) : '—') + '</b><span>last upload</span></div>' +
       '</div></section>' +
       '<div class="grid2">' +
@@ -343,19 +390,37 @@
       '<div class="bars">' + barsHTML(d.weekly) + '</div><div class="blabels">' + labelsHTML(d.weekly) + '</div></section>' +
       '<section class="panel"><div class="panel-head"><div><h2>Insights</h2><p>Last 30 days</p></div></div>' +
       '<div class="ilist">' +
-      '<div class="irow"><span>Reach</span><b>' + num(d.insights.reach) + '</b></div>' +
-      '<div class="irow"><span>Profile views</span><b>' + num(d.insights.profile_views) + '</b></div>' +
-      '<div class="irow"><span>Engagements</span><b>' + num(d.insights.engagements) + '</b></div>' +
-      '<div class="irow"><span>Watch time</span><b>' + num(Math.round(Number(d.insights.watch_time_seconds || 0) / 3600)) + ' hrs</b></div>' +
-      '<div class="irow"><span>Revenue</span><b>' + money(d.insights.revenue_cents) + '</b></div>' +
+      (isYt
+        ? irow('Views', num(ins.views)) +
+          irow('Watch time', fmtWatch(ins.watch_time_seconds)) +
+          irow('Avg view duration', fmtDur(ins.average_view_duration)) +
+          irow('Avg view %', ins.views ? pct(ins.avg_view_percentage) : '—') +
+          irow('Impressions', num(ins.impressions)) +
+          irow('Impressions CTR', ins.impressions ? pct(ins.ctr) : '—') +
+          irow('Likes', num(ins.likes)) +
+          irow('Comments', num(ins.comments)) +
+          irow('Shares', num(ins.shares)) +
+          irow('Subscribers', '+' + num(ins.subscribers_gained) + ' / -' + num(ins.subscribers_lost)) +
+          irow('Revenue', money(ins.revenue_cents))
+        : irow('Reach', num(ins.reach)) +
+          irow('Profile views', num(ins.profile_views)) +
+          irow('Engagements', num(ins.engagements)) +
+          irow('Watch time', num(Math.round(Number(ins.watch_time_seconds || 0) / 3600)) + ' hrs') +
+          irow('Revenue', money(ins.revenue_cents))) +
       '</div></section></div>' +
+      (Object.keys(bd).length ? '<section class="panel"><div class="panel-head"><div><h2>Where views come from</h2><p>Last 30 days</p></div></div>' +
+        ['traffic_source', 'age_gender', 'country', 'device'].filter(function (k) { return bd[k] && bd[k].length; })
+          .map(function (k) { return breakdownHTML(k, bd[k]); }).join('') + '</section>' : '') +
       '<section class="panel tblpanel"><div class="panel-head" style="padding:10px 2px 0;margin-bottom:6px">' +
       '<div><h2>Uploads on this channel</h2><p>' + d.uploads.length + ' shown</p></div>' +
       '<a class="link" href="/log-upload.html">Log an upload →</a></div>' +
       '<div class="thead t4"><span>Video</span><span>Channel</span><span style="text-align:right">Views</span><span style="text-align:right">Status</span></div>' +
       (d.uploads.length ? d.uploads.map((u) =>
-        '<div class="trow t4"><div class="c-title"><b>' + esc(u.title) + '</b><span>' +
-        (u.format ? u.format[0].toUpperCase() + u.format.slice(1) : 'Video') + ' · ' + (u.publish_at ? daysAgo(u.publish_at) : '—') + '</span></div>' +
+        '<div class="trow t4"><div class="c-title">' + thumbHTML(u) + '<div class="ctxt"><b>' + esc(u.title) + '</b><span>' +
+        (u.format ? u.format[0].toUpperCase() + u.format.slice(1) : 'Video') +
+        (u.duration_seconds ? ' · ' + fmtDur(u.duration_seconds) : '') +
+        ' · ' + (u.publish_at ? daysAgo(u.publish_at) : '—') +
+        (u.likes || u.comments ? ' · ' + num(u.likes) + ' likes · ' + num(u.comments) + ' comments' : '') + '</span></div></div>' +
         '<div class="c-ch"><span class="ch">' + dot(ch.platform) + esc(ch.name) + '</span></div>' +
         '<div class="c-views">' + num(u.views) + '</div><div class="c-status">' + statusPill(u.status) + '</div></div>').join('')
         : '<p class="note-line">No uploads yet.</p>') + '</section>';
@@ -382,6 +447,12 @@
       kpiCard('Watch time · last 30 days', num(Math.round(d.kpi.watchTimeSeconds / 3600)) + ' hrs') +
       kpiCard('Avg view duration', d.kpi.avgViewDurationSeconds ? Math.floor(d.kpi.avgViewDurationSeconds / 60) + ':' + String(d.kpi.avgViewDurationSeconds % 60).padStart(2, '0') : '—') +
       kpiCard('Revenue · last 30 days', money(d.kpi.revenueCents)) +
+      '</div>' +
+      '<div class="kpis">' +
+      kpiCard('Impressions · last 30 days', num(d.kpi.impressions)) +
+      kpiCard('Impressions CTR', d.kpi.impressions ? pct(d.kpi.ctr) : '—') +
+      kpiCard('Subscribers gained / lost', '+' + num(d.kpi.subscribersGained) + ' / -' + num(d.kpi.subscribersLost)) +
+      kpiCard('Likes · comments · shares', num(d.kpi.likes) + ' · ' + num(d.kpi.comments) + ' · ' + num(d.kpi.shares)) +
       '</div>' +
       '<div class="grid2">' +
       '<section class="panel"><div class="panel-head"><div><h2>Views by week</h2><p>All channels · last 8 weeks</p></div></div>' +

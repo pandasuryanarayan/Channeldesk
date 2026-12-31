@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270101-0100';
+  const BUILD = '20270101-0230';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -409,7 +409,7 @@
     const err = q.get('error');
 
     c.innerHTML =
-      (ok ? '<div class="setupnote" style="margin-top:0"><span>Connected ' + esc(ok) + '.</span></div>' : '') +
+      (ok ? '<div class="setupnote" style="margin-top:0"><span>Connected ' + esc(ok) + ' — syncing your uploads and analytics now. Open the channel in a few seconds to see them.</span></div>' : '') +
       (err ? '<div class="setupnote" style="margin-top:0"><span>Connection failed: ' + esc(err) + '</span></div>' : '') +
       '<section class="panel"><div class="panel-head"><div><h2>Connect a channel</h2><p>One sign-in per platform — read-only access</p></div></div>' +
       '<div class="conn">' +

@@ -575,3 +575,4 @@ body.menu-open .mnav-back{display:block}
 .cm p{margin:3px 0;font-size:13px;color:#3A414B}
 .cmtime{font-size:11px;color:var(--muted)}
 @media (max-width:640px){.vthumb{width:112px;height:63px;flex:0 0 112px}.vhead{gap:10px}}
+.cur-sel{font-size:11.5px;border:1px solid var(--line);border-radius:6px;padding:2px 4px;background:#fff;color:#3A414B}

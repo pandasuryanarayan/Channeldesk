@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270101-0600';
+  const BUILD = '20270101-0700';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -399,7 +399,11 @@
       '<div class="chid">' + platPill(ch.platform) + '<h2>' + esc(ch.name) + '</h2><p>' + esc(ch.handle || '') + '</p>' +
       (ch.description ? '<p class="chdesc">' + esc(ch.description) + '</p>' : '') +
       (chMeta ? '<p class="chmeta">' + esc(chMeta) + '</p>' : '') +
-      (chTags ? '<p class="chmeta">' + esc(chTags) + '</p>' : '') + '</div>' +
+      (chTags ? '<p class="chmeta">' + esc(chTags) + '</p>' : '') +
+      (isYt ? '<p class="chmeta">Revenue currency: <select id="cur-sel" class="cur-sel">' +
+        ['USD', 'INR', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'SGD', 'AED'].map(function (c) {
+          return '<option' + ((ch.currency || 'USD') === c ? ' selected' : '') + '>' + c + '</option>';
+        }).join('') + '</select></p>' : '') + '</div>' +
       '<div class="chacts"><span class="pill ok">Connected</span>' +
       '<button class="btn btn-ghost" id="sync-btn">Sync now</button>' +
       '<button class="iconbtn" id="disconnect" title="Disconnect">' + ICON.dots + '</button></div>' +
@@ -456,6 +460,12 @@
         '<div class="c-views">' + num(u.views) + '</div><div class="c-status">' + statusPill(u.status) + '</div></div>').join('')
         : '<p class="note-line">No uploads yet.</p>') + '</section>';
 
+    const curSel = document.getElementById('cur-sel');
+    if (curSel) curSel.onchange = async function () {
+      const val = this.value;
+      try { await api('/api/channels/' + ch.id, { method: 'PATCH', body: JSON.stringify({ currency: val }) }); location.reload(); }
+      catch (e) { alert(e.message); }
+    };
     $('#sync-btn').onclick = async function () {
       this.disabled = true; this.textContent = 'Syncing…';
       try { await api('/api/channels/' + ch.id + '/sync', { method: 'POST' }); location.reload(); }

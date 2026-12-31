@@ -1,0 +1,532 @@
+/* ChannelDesk frontend — shared shell + page renderers */
+(function () {
+  'use strict';
+
+  const BUILD = '20261229-1830';
+  const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const nf = new Intl.NumberFormat('en-IN');
+
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const num = (n) => nf.format(Number(n || 0));
+  const money = (cents) => '₹' + nf.format(Math.round(Number(cents || 0) / 100));
+
+  async function api(path, opts) {
+    const res = await fetch(API_BASE + path, Object.assign({ credentials: 'include' }, opts || {}, {
+      headers: Object.assign({ 'Content-Type': 'application/json' }, (opts && opts.headers) || {})
+    }));
+    if (res.status === 401) { location.href = '/login.html'; throw new Error('Not signed in'); }
+    const text = await res.text();
+    let json = {};
+    try { json = JSON.parse(text); } catch (e) { json = { error: text }; }
+    if (!res.ok) throw new Error(json.error || ('HTTP ' + res.status));
+    return json;
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  }
+  function fmtTime(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+  }
+  function fmtDateTime(iso) {
+    if (!iso) return '—';
+    return fmtDate(iso) + ' ' + new Date(iso).getFullYear() + ', ' + fmtTime(iso);
+  }
+  function daysAgo(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  const PLAT_LABEL = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook' };
+  const PC = { youtube: 'yt', instagram: 'ig', facebook: 'fb' };
+  const pclass = (p) => PC[p] || 'yt';
+  const dot = (p) => '<i class="dot ' + pclass(p) + '"></i>';
+  const platPill = (p) => '<span class="plat ' + pclass(p) + '">' + dot(p) + (PLAT_LABEL[p] || p) + '</span>';
+  const statusPill = (s) => '<span class="pill ' + ({ published: 'ok', scheduled: 'sched', draft: 'draft' }[s] || 'draft') + '">' +
+    (s ? s[0].toUpperCase() + s.slice(1) : 'Draft') + '</span>';
+
+  const ICON = {
+    grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/></svg>',
+    video: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="13" height="13" rx="3"/><path d="M15.5 10.5l5.5-3v9l-5.5-3z"/></svg>',
+    cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+    monitor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2.5"/><path d="M8.5 21h7M12 17v4"/></svg>',
+    chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20.5h18"/><path d="M7 20.5v-7M12 20.5V7.5M17 20.5v-4.5"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5.5v13M5.5 12h13"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15.5V10a6 6 0 1 0-12 0v5.5L4.5 18h15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>',
+    menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.6 4.6"/></svg>',
+    arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 16.5 16.5 7.5M9.5 7.5h7v7"/></svg>',
+    dots: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5.5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="18.5" r="1.3"/></svg>'
+  };
+
+  const NAV = [
+    ['overview', 'Overview', 'grid', '/'],
+    ['uploads', 'Uploads', 'video', '/uploads.html'],
+    ['calendar', 'Calendar', 'cal', '/calendar.html'],
+    ['channels', 'Channels', 'monitor', '/channels.html'],
+    ['analytics', 'Analytics', 'chart', '/analytics.html']
+  ];
+
+  // ---------------------------------------------------------------- shell
+  async function renderShell(page, title) {
+    const side = $('#side');
+    const top = $('#topbar');
+    const me = await api('/api/me');
+    const user = me.user;
+
+    side.innerHTML =
+      '<div class="brand"><span class="mark"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.5h14M5 12h9M5 17.5h14"/><circle cx="18" cy="12" r="2.2" fill="#fff" stroke="none"/></svg></span><span class="bname">ChannelDesk</span></div>' +
+      '<div><div class="navlabel">Planner</div><nav class="nav">' +
+      NAV.map((n) => '<a class="' + (n[0] === page ? 'on' : '') + '" href="' + n[3] + '">' + ICON[n[2]] + '<span>' + n[1] + '</span></a>').join('') +
+      '</nav></div>' +
+      '<div class="sidenote"><span class="k">Next up</span><b id="nextup-title">—</b><span class="m" id="nextup-meta">—</span></div>' +
+      '<div class="sidefoot"><span class="avatar">' + esc((user && user.name ? user.name : 'U').slice(0, 2).toUpperCase()) + '</span>' +
+      '<span class="who"><b>' + esc((user && user.name) || 'Signed in') + '</b><span id="user-channels">—</span></span></div>' +
+      '<div class="sidebuild">v0.2.0 · build ' + BUILD + '</div>';
+
+    top.innerHTML =
+      '<button class="iconbtn m-menu" aria-label="Menu">' + ICON.menu + '</button>' +
+      '<h1>' + esc(title) + '</h1><span class="grow"></span>' +
+      '<div class="search">' + ICON.search + '<span>Search uploads</span></div>' +
+      '<button class="iconbtn" aria-label="Notifications">' + ICON.bell + '</button>' +
+      '<a class="btn btn-primary" href="/log-upload.html">' + ICON.plus + ' Log upload</a>';
+
+    // next-up card from the overview endpoint
+    api('/api/overview').then(function (d) {
+      const up = d.upcoming && d.upcoming[0];
+      $('#nextup-title').textContent = up ? up.title : 'Nothing scheduled';
+      $('#nextup-meta').innerHTML = up
+        ? dot(up.platform) + esc((up.channel || '—') + ' · ' + fmtDate(up.publish_at) + ', ' + fmtTime(up.publish_at))
+        : 'Log an upload to plan one';
+      $('#user-channels').textContent = d.kpi.channels + ' channel' + (d.kpi.channels === 1 ? '' : 's');
+    }).catch(function () { /* shell still renders */ });
+  }
+
+  // ---------------------------------------------------------------- helpers
+  function barsHTML(weekly, max) {
+    const top = max || Math.max.apply(null, weekly.map((w) => w.views).concat([1]));
+    return weekly.map((w, i) =>
+      '<div class="bcol"><span class="bv">' + shortNum(w.views) + '</span>' +
+      '<div class="bar' + (i === weekly.length - 1 ? ' hot' : '') + '" style="height:' +
+      Math.max(2, Math.round((w.views / top) * 118)) + 'px"></div></div>').join('');
+  }
+  function shortNum(n) {
+    n = Number(n || 0);
+    if (n >= 10000000) return (n / 10000000).toFixed(1) + 'Cr';
+    if (n >= 100000) return (n / 100000).toFixed(1) + 'L';
+    if (n >= 1000) return (n / 1000).toFixed(1) + 'K';
+    return String(n);
+  }
+  function labelsHTML(weekly) {
+    return weekly.map((w) => '<span>' + esc(w.label) + '</span>').join('');
+  }
+  function kpiCard(label, value, sub) {
+    return '<div class="kpi"><span class="lbl">' + esc(label) + '</span><span class="val">' + esc(value) + '</span>' +
+      (sub ? '<span class="delta">' + esc(sub) + '</span>' : '') + '</div>';
+  }
+
+  // ---------------------------------------------------------------- pages
+  const pages = {};
+
+  pages.overview = async function () {
+    const d = await api('/api/overview');
+    const c = $('#content');
+    c.innerHTML =
+      '<div class="kpis">' +
+      kpiCard('Uploads this month', num(d.kpi.uploadsMonth)) +
+      kpiCard('Scheduled · next 14 days', num(d.kpi.scheduled14d)) +
+      kpiCard('Views · last 30 days', num(d.kpi.views30d)) +
+      kpiCard('Total audience', shortNum(d.kpi.audience)) +
+      '</div>' +
+      '<section class="panel"><div class="panel-head"><div><h2>Views by week</h2><p>All channels · last 8 weeks</p></div></div>' +
+      '<div class="bars">' + barsHTML(d.weekly) + '</div><div class="blabels">' + labelsHTML(d.weekly) + '</div></section>' +
+      '<div class="grid2">' +
+      '<section class="panel"><div class="panel-head"><div><h2>Upcoming</h2><p>Next 7 days · scheduled</p></div><a class="link" href="/calendar.html">Open calendar →</a></div>' +
+      '<div id="up-list"></div></section>' +
+      '<section class="panel"><div class="panel-head"><div><h2>Recent uploads</h2><p>Latest 5 across all channels</p></div><a class="link" href="/uploads.html">All uploads →</a></div>' +
+      '<div class="thead t3"><span>Video</span><span>Channel</span><span style="text-align:right">Views</span></div><div id="recent-list"></div></section></div>';
+
+    $('#up-list').innerHTML = d.upcoming.length ? d.upcoming.map((u) =>
+      '<div class="listrow"><div class="datebox"><b>' + new Date(u.publish_at).getDate() + '</b><span>' +
+      new Date(u.publish_at).toLocaleString('en-IN', { month: 'short' }) + '</span></div>' +
+      '<div class="lrmain"><b>' + esc(u.title) + '</b><span>' + dot(u.platform) + esc((u.channel || '—') + ' · ' + fmtTime(u.publish_at)) + '</span></div>' +
+      statusPill(u.status) + '</div>').join('')
+      : '<p class="note-line">Nothing scheduled. <a class="link" href="/log-upload.html">Log an upload →</a></p>';
+
+    $('#recent-list').innerHTML = d.recent.length ? d.recent.map((u) =>
+      '<div class="trow t3"><div class="c-title"><b>' + esc(u.title) + '</b><span>Published ' + fmtDate(u.publish_at) + '</span></div>' +
+      '<div class="c-ch"><span class="ch">' + dot(u.platform) + esc(u.channel || '—') + '</span></div>' +
+      '<div class="c-views">' + num(u.views) + '</div></div>').join('')
+      : '<p class="note-line">No uploads yet.</p>';
+  };
+
+  pages.uploads = async function () {
+    const state = { platform: '', status: '' };
+    const c = $('#content');
+    c.innerHTML =
+      '<div class="filters">' +
+      '<div class="seg" id="seg-platform"><button class="on" data-v="">All</button><button data-v="youtube">YouTube</button><button data-v="instagram">Instagram</button><button data-v="facebook">Facebook</button></div>' +
+      '<div class="seg" id="seg-status"><button class="on" data-v="">Any status</button><button data-v="published">Published</button><button data-v="scheduled">Scheduled</button><button data-v="draft">Draft</button></div>' +
+      '<span class="count" id="count"></span></div>' +
+      '<section class="panel tblpanel"><div class="thead t4"><span>Video</span><span>Channel</span><span style="text-align:right">Views</span><span style="text-align:right">Status</span></div>' +
+      '<div id="rows"></div></section>';
+
+    async function load() {
+      const q = new URLSearchParams();
+      if (state.platform) q.set('platform', state.platform);
+      if (state.status) q.set('status', state.status);
+      const d = await api('/api/uploads?' + q.toString());
+      $('#count').textContent = d.uploads.length + ' upload' + (d.uploads.length === 1 ? '' : 's');
+      $('#rows').innerHTML = d.uploads.length ? d.uploads.map((u) =>
+        '<div class="trow t4"><div class="c-title"><b>' + esc(u.title) + '</b><span>' +
+        (u.format ? u.format[0].toUpperCase() + u.format.slice(1) : 'Video') + ' · ' + (u.publish_at ? daysAgo(u.publish_at) : '—') + '</span></div>' +
+        '<div class="c-ch"><span class="ch">' + dot(u.platform) + esc(u.channel || '—') + '</span></div>' +
+        '<div class="c-views">' + (u.status === 'published' ? num(u.views) : '—') + '</div>' +
+        '<div class="c-status">' + statusPill(u.status) + '</div></div>').join('')
+        : '<p class="note-line" style="padding:14px 2px">No uploads match. <a class="link" href="/log-upload.html">Log an upload →</a></p>';
+    }
+
+    $('#seg-platform').addEventListener('click', function (e) {
+      const b = e.target.closest('button'); if (!b) return;
+      $$('#seg-platform button').forEach((x) => x.classList.toggle('on', x === b));
+      state.platform = b.dataset.v; load();
+    });
+    $('#seg-status').addEventListener('click', function (e) {
+      const b = e.target.closest('button'); if (!b) return;
+      $$('#seg-status button').forEach((x) => x.classList.toggle('on', x === b));
+      state.status = b.dataset.v; load();
+    });
+    await load();
+  };
+
+  pages.calendar = async function () {
+    const c = $('#content');
+    let month = new Date().toISOString().slice(0, 7);
+    c.innerHTML = '<div class="calwrap"><section class="panel" id="cal-panel"></section><aside class="panel calside" id="cal-side"></aside></div>';
+
+    async function load() {
+      const d = await api('/api/calendar?month=' + encodeURIComponent(month));
+      const [y, m] = month.split('-').map(Number);
+      const first = new Date(Date.UTC(y, m - 1, 1));
+      const start = new Date(first);
+      const offset = (start.getUTCDay() + 6) % 7; // Monday first
+      start.setUTCDate(start.getUTCDate() - offset);
+
+      const byDay = {};
+      d.items.forEach(function (it) {
+        const k = new Date(it.publish_at).toISOString().slice(0, 10);
+        (byDay[k] = byDay[k] || []).push(it);
+      });
+
+      const today = new Date().toISOString().slice(0, 10);
+      const cells = [];
+      for (let i = 0; i < 42; i++) {
+        const day = new Date(start.getTime() + i * 86400000);
+        const key = day.toISOString().slice(0, 10);
+        const out = day.getUTCMonth() !== m - 1;
+        const evs = byDay[key] || [];
+        cells.push('<div class="cell' + (out ? ' out' : '') + (key === today ? ' today' : '') + '">' +
+          '<span class="dn">' + day.getUTCDate() + '</span>' +
+          evs.map((e) => '<div class="ev ' + pclass(e.platform) + '"><span>' + esc(e.title) + '</span></div>').join('') +
+          '<div class="edots">' + evs.map((e) => '<i class="dot ' + pclass(e.platform) + '"></i>').join('') + '</div></div>');
+      }
+
+      const monthName = first.toLocaleString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+      $('#cal-panel').innerHTML =
+        '<div class="calhead"><div><h2>' + monthName + '</h2><p>' + d.items.length + ' uploads in view</p></div>' +
+        '<div class="calnav"><button class="iconbtn" id="prev" aria-label="Previous month">‹</button>' +
+        '<button class="btn btn-ghost" id="today">Today</button>' +
+        '<button class="iconbtn" id="next" aria-label="Next month">›</button></div></div>' +
+        '<div class="calgrid"><div class="dow">Mon</div><div class="dow">Tue</div><div class="dow">Wed</div><div class="dow">Thu</div><div class="dow">Fri</div><div class="dow">Sat</div><div class="dow">Sun</div>' +
+        cells.join('') + '</div>';
+
+      $('#cal-side').innerHTML = '<div class="panel-head"><div><h2>Next 7 days</h2><p>' + d.next7.length + ' scheduled</p></div></div>' +
+        (d.next7.length ? d.next7.map((u) =>
+          '<div class="listrow"><div class="datebox"><b>' + new Date(u.publish_at).getDate() + '</b><span>' +
+          new Date(u.publish_at).toLocaleString('en-IN', { month: 'short' }) + '</span></div>' +
+          '<div class="lrmain"><b>' + esc(u.title) + '</b><span>' + dot(u.platform) + esc((u.channel || '—') + ' · ' + fmtTime(u.publish_at)) + '</span></div></div>').join('')
+          : '<p class="note-line">Nothing scheduled.</p>');
+
+      $('#prev').onclick = function () { month = shiftMonth(month, -1); load(); };
+      $('#next').onclick = function () { month = shiftMonth(month, 1); load(); };
+      $('#today').onclick = function () { month = new Date().toISOString().slice(0, 7); load(); };
+    }
+    await load();
+  };
+
+  function shiftMonth(ym, delta) {
+    const [y, m] = ym.split('-').map(Number);
+    const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+    return d.toISOString().slice(0, 7);
+  }
+
+  pages.channels = async function () {
+    const d = await api('/api/channels');
+    const c = $('#content');
+    c.innerHTML =
+      '<div class="pagehead"><div><h2>' + d.channels.length + ' channel' + (d.channels.length === 1 ? '' : 's') + '</h2>' +
+      '<p>Connect more from the <a class="link" href="/connect.html">connect page</a></p></div></div>' +
+      (d.channels.length ? '<div class="chgrid">' + d.channels.map(channelCard).join('') + '</div>'
+        : '<section class="panel"><p class="note-line">No channels connected yet. <a class="link" href="/connect.html">Connect one →</a></p></section>');
+  };
+
+  function channelCard(ch) {
+    return '<article class="chcard">' +
+      '<div class="chc-top">' + platPill(ch.platform) + '</div>' +
+      '<h3>' + esc(ch.name) + '</h3><p class="handle">' + esc(ch.handle || '') + '</p>' +
+      '<div class="chc-num"><b>' + shortNum(ch.followers) + '</b><span>' + (ch.platform === 'youtube' ? 'subscribers' : 'followers') + '</span></div>' +
+      '<div class="chc-stats"><span>' + num(ch.uploads_month) + ' uploads in ' + new Date().toLocaleString('en-IN', { month: 'short' }) + '</span>' +
+      '<span>' + (ch.last_upload ? 'Last ' + fmtDate(ch.last_upload) : 'No uploads') + '</span></div>' +
+      sparkline(ch.spark || []) +
+      '<a class="chc-link" href="/channel.html?id=' + ch.id + '">Open channel ' + ICON.arrow + '</a></article>';
+  }
+
+  function sparkline(vals) {
+    if (!vals.length) return '';
+    const max = Math.max.apply(null, vals.concat([1]));
+    const pts = vals.map((v, i) => ((2 + i * (96 / Math.max(1, vals.length - 1))).toFixed(1)) + ',' + (30 - (v / max) * 26).toFixed(1)).join(' ');
+    return '<svg class="spark" viewBox="0 0 100 34" preserveAspectRatio="none"><polygon points="2,32 ' + pts + ' 98,32" fill="#E9F0FF"/>' +
+      '<polyline points="' + pts + '" fill="none" stroke="#0F62FE" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+  }
+
+  pages.channel = async function () {
+    const id = new URLSearchParams(location.search).get('id');
+    if (!id) { location.href = '/channels.html'; return; }
+    const d = await api('/api/channels/' + encodeURIComponent(id));
+    const ch = d.channel;
+    const c = $('#content');
+    document.title = 'ChannelDesk — ' + ch.name;
+    const h1 = document.querySelector('#topbar h1'); if (h1) h1.textContent = ch.name;
+    const isYt = ch.platform === 'youtube';
+
+    c.innerHTML =
+      '<section class="panel chhead">' +
+      '<span class="chavatar ' + pclass(ch.platform) + '">' + esc((ch.name || '?').slice(0, 2).toUpperCase()) + '</span>' +
+      '<div class="chid">' + platPill(ch.platform) + '<h2>' + esc(ch.name) + '</h2><p>' + esc(ch.handle || '') + '</p></div>' +
+      '<div class="chacts"><span class="pill ok">Connected</span>' +
+      '<button class="btn btn-ghost" id="sync-btn">Sync now</button>' +
+      '<button class="iconbtn" id="disconnect" title="Disconnect">' + ICON.dots + '</button></div>' +
+      '<div class="chstats">' +
+      '<div><b>' + shortNum(ch.followers) + '</b><span>' + (isYt ? 'subscribers' : 'followers') + '</span></div>' +
+      '<div><b>' + num(ch.uploads_month) + '</b><span>uploads this month</span></div>' +
+      '<div><b>' + num(d.insights.reach) + '</b><span>reach · last 30 days</span></div>' +
+      '<div><b>' + (ch.last_upload ? fmtDate(ch.last_upload) : '—') + '</b><span>last upload</span></div>' +
+      '</div></section>' +
+      '<div class="grid2">' +
+      '<section class="panel"><div class="panel-head"><div><h2>Views by week</h2><p>' + esc(ch.name) + ' · last 8 weeks</p></div></div>' +
+      '<div class="bars">' + barsHTML(d.weekly) + '</div><div class="blabels">' + labelsHTML(d.weekly) + '</div></section>' +
+      '<section class="panel"><div class="panel-head"><div><h2>Insights</h2><p>Last 30 days</p></div></div>' +
+      '<div class="ilist">' +
+      '<div class="irow"><span>Reach</span><b>' + num(d.insights.reach) + '</b></div>' +
+      '<div class="irow"><span>Profile views</span><b>' + num(d.insights.profile_views) + '</b></div>' +
+      '<div class="irow"><span>Engagements</span><b>' + num(d.insights.engagements) + '</b></div>' +
+      '<div class="irow"><span>Watch time</span><b>' + num(Math.round(Number(d.insights.watch_time_seconds || 0) / 3600)) + ' hrs</b></div>' +
+      '<div class="irow"><span>Revenue</span><b>' + money(d.insights.revenue_cents) + '</b></div>' +
+      '</div></section></div>' +
+      '<section class="panel tblpanel"><div class="panel-head" style="padding:10px 2px 0;margin-bottom:6px">' +
+      '<div><h2>Uploads on this channel</h2><p>' + d.uploads.length + ' shown</p></div>' +
+      '<a class="link" href="/log-upload.html">Log an upload →</a></div>' +
+      '<div class="thead t4"><span>Video</span><span>Channel</span><span style="text-align:right">Views</span><span style="text-align:right">Status</span></div>' +
+      (d.uploads.length ? d.uploads.map((u) =>
+        '<div class="trow t4"><div class="c-title"><b>' + esc(u.title) + '</b><span>' +
+        (u.format ? u.format[0].toUpperCase() + u.format.slice(1) : 'Video') + ' · ' + (u.publish_at ? daysAgo(u.publish_at) : '—') + '</span></div>' +
+        '<div class="c-ch"><span class="ch">' + dot(ch.platform) + esc(ch.name) + '</span></div>' +
+        '<div class="c-views">' + num(u.views) + '</div><div class="c-status">' + statusPill(u.status) + '</div></div>').join('')
+        : '<p class="note-line">No uploads yet.</p>') + '</section>';
+
+    $('#sync-btn').onclick = async function () {
+      this.disabled = true; this.textContent = 'Syncing…';
+      try { await api('/api/channels/' + ch.id + '/sync', { method: 'POST' }); location.reload(); }
+      catch (e) { alert(e.message); this.disabled = false; this.textContent = 'Sync now'; }
+    };
+    $('#disconnect').onclick = async function () {
+      if (!confirm('Disconnect ' + ch.name + '? Its uploads stay in the planner.')) return;
+      await api('/api/channels/' + ch.id, { method: 'DELETE' });
+      location.href = '/channels.html';
+    };
+  };
+
+  pages.analytics = async function () {
+    const d = await api('/api/analytics');
+    const c = $('#content');
+    const maxCh = Math.max.apply(null, d.byChannel.map((x) => Number(x.uploads)).concat([1]));
+    c.innerHTML =
+      '<div class="kpis">' +
+      kpiCard('Views · last 30 days', num(d.kpi.views30d)) +
+      kpiCard('Watch time · last 30 days', num(Math.round(d.kpi.watchTimeSeconds / 3600)) + ' hrs') +
+      kpiCard('Avg view duration', d.kpi.avgViewDurationSeconds ? Math.floor(d.kpi.avgViewDurationSeconds / 60) + ':' + String(d.kpi.avgViewDurationSeconds % 60).padStart(2, '0') : '—') +
+      kpiCard('Revenue · last 30 days', money(d.kpi.revenueCents)) +
+      '</div>' +
+      '<div class="grid2">' +
+      '<section class="panel"><div class="panel-head"><div><h2>Views by week</h2><p>All channels · last 8 weeks</p></div></div>' +
+      '<div class="bars">' + barsHTML(d.weekly) + '</div><div class="blabels">' + labelsHTML(d.weekly) + '</div></section>' +
+      '<section class="panel"><div class="panel-head"><div><h2>Uploads by channel</h2><p>This month</p></div></div>' +
+      (d.byChannel.length ? d.byChannel.map((x) =>
+        '<div class="hrow"><span class="hl">' + dot(x.platform) + esc(x.name) + '</span>' +
+        '<span class="htrack"><i style="width:' + Math.round((Number(x.uploads) / maxCh) * 100) + '%"></i></span>' +
+        '<span class="hv">' + num(x.uploads) + '</span></div>').join('') : '<p class="note-line">No channels yet.</p>') +
+      '</section></div>' +
+      '<section class="panel tblpanel"><div class="panel-head" style="padding:10px 2px 0;margin-bottom:6px"><div><h2>Top videos</h2><p>By views · last 30 days</p></div></div>' +
+      '<div class="thead t3"><span>Video</span><span>Channel</span><span style="text-align:right">Views</span></div>' +
+      (d.topVideos.length ? d.topVideos.map((u) =>
+        '<div class="trow t3"><div class="c-title"><b>' + esc(u.title) + '</b><span>Published ' + fmtDate(u.publish_at) + '</span></div>' +
+        '<div class="c-ch"><span class="ch">' + dot(u.platform) + esc(u.channel || '—') + '</span></div>' +
+        '<div class="c-views">' + num(u.views) + '</div></div>').join('') : '<p class="note-line">No data yet.</p>') +
+      '</section>';
+  };
+
+  pages.connect = async function () {
+    const d = await api('/api/channels');
+    const q = new URLSearchParams(location.search);
+    const c = $('#content');
+    const ok = q.get('connected');
+    const err = q.get('error');
+
+    c.innerHTML =
+      (ok ? '<div class="setupnote" style="margin-top:0"><span>Connected ' + esc(ok) + '.</span></div>' : '') +
+      (err ? '<div class="setupnote" style="margin-top:0"><span>Connection failed: ' + esc(err) + '</span></div>' : '') +
+      '<section class="panel"><div class="panel-head"><div><h2>Connect a channel</h2><p>One sign-in per platform — read-only access</p></div></div>' +
+      '<div class="conn">' +
+      connectRow('youtube', 'YouTube', 'All 3 channels on a Google account', API_BASE + '/auth/connect/google') +
+      connectRow('facebook', 'Facebook Page', 'Every Page your account manages', API_BASE + '/auth/connect/facebook') +
+      connectRow('instagram', 'Instagram', 'Professional (business or creator) account', API_BASE + '/auth/connect/instagram') +
+      '</div></section>' +
+      '<section class="panel"><div class="panel-head"><div><h2>Connected (' + d.channels.length + ')</h2><p>Synced automatically</p></div></div>' +
+      (d.channels.length ? '<div class="conn">' + d.channels.map((ch) =>
+        '<div class="connrow"><span class="ptile ' + ch.platform + '">' + dot(ch.platform) + '</span>' +
+        '<div class="cmain"><b>' + esc(ch.name) + '</b><span>' + esc(ch.handle || '') + '</span></div>' +
+        '<div class="cact"><span class="pill ok">Connected</span><a class="link" href="/channel.html?id=' + ch.id + '">Open</a></div></div>').join('') + '</div>'
+        : '<p class="note-line">Nothing connected yet.</p>') + '</section>';
+  };
+
+  function connectRow(platform, name, desc, href) {
+    return '<div class="connrow"><span class="ptile ' + platform + '">' + dot(platform) + '</span>' +
+      '<div class="cmain"><b>' + esc(name) + '</b><span>' + esc(desc) + '</span></div>' +
+      '<div class="cact"><a class="btn btn-ghost btn-sm btn-line" href="' + href + '">Connect</a></div></div>';
+  }
+
+  pages['log-upload'] = async function () {
+    const d = await api('/api/channels');
+    const c = $('#content');
+    c.innerHTML =
+      '<div class="formwrap"><section class="panel"><form class="formgrid" id="upload-form">' +
+      '<div class="field"><label for="f-title">Video title</label><input class="inp" id="f-title" name="title" required maxlength="200" placeholder="e.g. RAG on a ₹40K laptop"></div>' +
+      '<div class="field"><label>Channel</label><div class="chips" id="chips"></div></div>' +
+      '<div class="fieldrow"><div class="field"><label>Format</label><select class="inp" id="f-format" name="format">' +
+      '<option value="video">Video</option><option value="short">Short</option><option value="reel">Reel</option><option value="post">Post</option></select></div>' +
+      '<div class="field"><label>Status</label><select class="inp" id="f-status" name="status">' +
+      '<option value="published">Published</option><option value="scheduled">Scheduled</option><option value="draft">Draft</option></select></div></div>' +
+      '<div class="fieldrow"><div class="field"><label for="f-date">Publish date</label><input class="inp" type="date" id="f-date" name="date"></div>' +
+      '<div class="field"><label for="f-time">Time</label><input class="inp" type="time" id="f-time" name="time" value="20:00"></div></div>' +
+      '<div class="field"><label for="f-url">Video link</label><input class="inp" id="f-url" name="video_url" placeholder="https://youtu.be/…"></div>' +
+      '<div class="field"><label for="f-desc">Description or notes</label><textarea class="inp ta" id="f-desc" name="description" rows="3"></textarea></div>' +
+      '<div class="formfoot"><a class="btn btn-ghost" href="/uploads.html">Cancel</a><span class="spacer"></span>' +
+      '<button class="btn btn-primary" type="submit" id="save-btn">Save upload</button></div>' +
+      '</form></section>' +
+      '<aside class="panel"><div class="panel-head" style="margin-bottom:6px"><div><h2>Preview</h2><p>How it will look</p></div></div>' +
+      '<div class="prevcard" id="preview"></div></aside></div>';
+
+    const chips = $('#chips');
+    chips.innerHTML = d.channels.length ? d.channels.map((ch) =>
+      '<label class="cchip"><input type="radio" name="channel_id" value="' + ch.id + '" style="display:none">' + dot(ch.platform) + esc(ch.name) + '</label>').join('')
+      : '<span class="note-line">No channels yet — <a class="link" href="/connect.html">connect one</a>.</span>';
+
+    chips.addEventListener('click', function (e) {
+      const chip = e.target.closest('.cchip'); if (!chip) return;
+      $$('.cchip', chips).forEach((x) => x.classList.remove('on'));
+      chip.classList.add('on');
+      const input = chip.querySelector('input'); if (input) input.checked = true;
+      updatePreview();
+    });
+
+    function selectedChannel() {
+      const input = $('input[name="channel_id"]:checked');
+      if (!input) return null;
+      return d.channels.find((x) => String(x.id) === input.value) || null;
+    }
+    function updatePreview() {
+      const ch = selectedChannel();
+      $('#preview').innerHTML = '<span class="pk">Preview</span><h4>' + esc($('#f-title').value || 'Untitled upload') + '</h4>' +
+        '<div class="pm">' + (ch ? dot(ch.platform) + esc(ch.name) : 'No channel') + ' · ' + esc($('#f-format').value) + '</div>' +
+        '<div class="prow">' + statusPill($('#f-status').value) + '<span class="pm" style="margin:0">' +
+        esc($('#f-date').value ? $('#f-date').value : 'No date') + '</span></div>';
+    }
+    ['f-title', 'f-format', 'f-status', 'f-date'].forEach((id) => $('#' + id).addEventListener('input', updatePreview));
+    updatePreview();
+
+    $('#upload-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const btn = $('#save-btn'); btn.disabled = true; btn.textContent = 'Saving…';
+      try {
+        const ch = selectedChannel();
+        const date = $('#f-date').value, time = $('#f-time').value || '00:00';
+        const publishAt = date ? new Date(date + 'T' + time).toISOString() : null;
+        await api('/api/uploads', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: $('#f-title').value,
+            channel_id: ch ? ch.id : null,
+            format: $('#f-format').value,
+            status: $('#f-status').value,
+            publish_at: publishAt,
+            video_url: $('#f-url').value || null,
+            description: $('#f-desc').value || null
+          })
+        });
+        location.href = '/uploads.html';
+      } catch (err) {
+        alert(err.message);
+        btn.disabled = false; btn.textContent = 'Save upload';
+      }
+    });
+  };
+
+  // ---------------------------------------------------------------- build check
+  // A deploy changes version.json; an open tab notices and reloads once with
+  // the new build id in the URL so the browser fetches the new files.
+  let lastCheck = 0;
+  async function checkVersion() {
+    if (Date.now() - lastCheck < 60000) return;
+    lastCheck = Date.now();
+    try {
+      const res = await fetch('/version.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) return;
+      const v = await res.json();
+      if (!v.build || v.build === BUILD) return;
+      const key = 'cd_reload_' + v.build;
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, '1');
+      const params = new URLSearchParams(location.search);
+      params.set('v', v.build);
+      location.replace(location.pathname + '?' + params.toString() + location.hash);
+    } catch (e) { /* offline or blocked — keep the page as it is */ }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') checkVersion();
+  });
+
+  // ---------------------------------------------------------------- boot
+  async function boot() {
+    const page = document.body.dataset.page;
+    const titles = { overview: 'Overview', uploads: 'Uploads', calendar: 'Calendar', channels: 'Channels', channel: 'Channel', analytics: 'Analytics', connect: 'Connect channels', 'log-upload': 'Log upload' };
+    if (page === 'login') return;
+    checkVersion();
+
+    await renderShell(page, titles[page] || 'ChannelDesk');
+    try {
+      if (pages[page]) await pages[page]();
+    } catch (e) {
+      $('#content').innerHTML = '<section class="panel"><p class="note-line">Could not load: ' + esc(e.message) + '</p></section>';
+      console.error(e);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', boot);
+})();

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="cd-build" content="20261229-1830">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChannelDesk — Sign in</title>
+<link rel="stylesheet" href="/app.css?v=20261229-1830">
+</head>
+<body data-page="login">
+<div class="auth">
+  <div class="auth-left">
+    <div class="brand">
+      <span class="mark"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.5h14M5 12h9M5 17.5h14"/><circle cx="18" cy="12" r="2.2" fill="#fff" stroke="none"/></svg></span>
+      <span class="bname">ChannelDesk</span>
+    </div>
+    <div class="auth-hero">
+      <h1>Six channels.<br>One planner.</h1>
+      <p>Log every upload, plan the week ahead, and see which videos are actually working — across YouTube, Instagram and Facebook.</p>
+      <div class="auth-chips">
+        <span class="auth-chip"><i class="dot yt"></i>3 YouTube channels</span>
+        <span class="auth-chip"><i class="dot ig"></i>2 Instagram accounts</span>
+        <span class="auth-chip"><i class="dot fb"></i>1 Facebook page</span>
+      </div>
+    </div>
+    <div class="auth-foot">© 2026 ChannelDesk</div>
+  </div>
+  <div class="auth-right">
+    <div class="authcard">
+      <h2>Sign in to ChannelDesk</h2>
+      <p class="sub">Use the Google account that owns your YouTube channels.</p>
+      <div class="oauth">
+        <a class="obtn" id="google-btn" href="#">
+          <svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.5 12.2c0-.8-.07-1.55-.2-2.28H12v4.32h5.9a5.05 5.05 0 0 1-2.2 3.3v2.75h3.55c2.08-1.92 3.25-4.74 3.25-8.09z"/><path fill="#34A853" d="M12 23c2.94 0 5.42-.98 7.25-2.66l-3.55-2.75c-.98.66-2.24 1.05-3.7 1.05-2.85 0-5.26-1.92-6.12-4.5H2.2v2.84A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.88 14.14A6.6 6.6 0 0 1 5.53 12c0-.74.13-1.46.35-2.14V7.02H2.2A11 11 0 0 0 1 12c0 1.78.43 3.46 1.2 4.98l3.68-2.84z"/><path fill="#EA4335" d="M12 5.38c1.6 0 3.04.55 4.17 1.64l3.13-3.13C17.42 2.1 14.94 1 12 1 7.75 1 4.05 3.46 2.2 7.02l3.68 2.84C6.74 7.3 9.15 5.38 12 5.38z"/></svg>
+          <span>Continue with Google</span><span class="arr">YouTube</span>
+        </a>
+      </div>
+      <p class="authnote"><b>What we read:</b> your channel names, video list and view counts. We never post, comment or delete anything on your behalf.</p>
+      <p class="legal">By continuing you agree to our Terms and Privacy Policy.</p>
+    </div>
+  </div>
+</div>
+<script src="/config.js"></script>
+<script>
+  var API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
+  document.getElementById('google-btn').href = API_BASE + '/auth/google';
+  // If already signed in, skip the login screen.
+  fetch(API_BASE + '/api/me', { credentials: 'include' }).then(function (r) { return r.json(); })
+    .then(function (d) { if (d.user) location.href = '/'; }).catch(function () {});
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "channeldesk-web",
+  "version": "0.2.0",
+  "private": true,
+  "description": "ChannelDesk frontend \u2014 static HTML/CSS/JS, deployed on Zoho Catalyst Slate",
+  "scripts": {
+    "bump": "node scripts/bump-build.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

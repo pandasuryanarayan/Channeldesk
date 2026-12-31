@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270101-0830';
+  const BUILD = '20270101-0900';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -539,10 +539,22 @@
   };
 
   pages.analytics = async function () {
-    const d = await api('/api/analytics');
+    const sel = new URLSearchParams(location.search).get('channel') || '';
+    const [d, chs] = await Promise.all([
+      api('/api/analytics' + (sel ? '?channel=' + encodeURIComponent(sel) : '')),
+      api('/api/channels')
+    ]);
     const c = $('#content');
     const maxCh = Math.max.apply(null, d.byChannel.map((x) => Number(x.uploads)).concat([1]));
-    c.innerHTML =
+    const picker = chs.channels.length > 1
+      ? '<div class="filters"><label class="chpick">Channel: <select id="ch-sel">' +
+        '<option value="">All channels</option>' +
+        chs.channels.map(function (x) {
+          return '<option value="' + x.id + '"' + (String(x.id) === sel ? ' selected' : '') + '>' +
+            esc(x.name) + (x.platform && x.platform !== 'youtube' ? ' (' + x.platform + ')' : '') + '</option>';
+        }).join('') + '</select></label></div>'
+      : '';
+    c.innerHTML = picker +
       '<div class="kpis">' +
       kpiCard('Views · last 30 days', num(d.kpi.views30d)) +
       kpiCard('Watch time · last 30 days', num(Math.round(d.kpi.watchTimeSeconds / 3600)) + ' hrs') +
@@ -571,6 +583,11 @@
         '<div class="c-ch"><span class="ch">' + dot(u.platform) + esc(u.channel || '—') + '</span></div>' +
         '<div class="c-views">' + num(u.views) + '</div></div>').join('') : '<p class="note-line">No data yet.</p>') +
       '</section>';
+
+    const chSel = document.getElementById('ch-sel');
+    if (chSel) chSel.onchange = function () {
+      location.href = '/analytics.html' + (this.value ? '?channel=' + encodeURIComponent(this.value) : '');
+    };
   };
 
   pages.connect = async function () {

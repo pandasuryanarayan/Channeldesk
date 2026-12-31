@@ -607,3 +607,4 @@ body.menu-open .mnav-back{display:block}
   .calday-row .link{margin-left:auto}
 }
 .vhead .btn{margin-left:auto;flex:0 0 auto}
+a.brand{text-decoration:none;color:inherit;cursor:pointer}

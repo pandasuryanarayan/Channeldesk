@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270101-1530';
+  const BUILD = '20270101-1600';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -96,7 +96,7 @@
     }
 
     side.innerHTML =
-      '<div class="brand"><span class="mark"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.5h14M5 12h9M5 17.5h14"/><circle cx="18" cy="12" r="2.2" fill="#fff" stroke="none"/></svg></span><span class="bname">ChannelDesk</span></div>' +
+      '<a class="brand" href="' + esc(location.pathname + location.search) + '" title="Reload this page"><span class="mark"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.5h14M5 12h9M5 17.5h14"/><circle cx="18" cy="12" r="2.2" fill="#fff" stroke="none"/></svg></span><span class="bname">ChannelDesk</span></a>' +
       '<div><div class="navlabel">Planner</div><nav class="nav">' +
       NAV.map((n) => '<a class="' + (n[0] === page ? 'on' : '') + '" href="' + n[3] + '">' + ICON[n[2]] + '<span>' + n[1] + '</span></a>').join('') +
       '</nav></div>' +

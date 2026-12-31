@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270101-0700';
+  const BUILD = '20270101-0800';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -152,6 +152,11 @@
   function labelsHTML(weekly) {
     return weekly.map((w) => '<span>' + esc(w.label) + '</span>').join('');
   }
+  function whenText(u) {
+    if (!u.publish_at) return '—';
+    if (u.status === 'scheduled') return 'Scheduled ' + fmtDateTime(u.publish_at);
+    return daysAgo(u.publish_at);
+  }
   function fmtDur(sec) {
     sec = Math.round(Number(sec || 0));
     if (!sec) return '—';
@@ -262,7 +267,7 @@
         '<div class="trow t4"><div class="c-title">' + thumbHTML(u) + '<div class="ctxt"><a class="tlink" href="/video.html?id=' + u.id + '"><b>' + esc(u.title) + '</b></a><span>' +
         (u.format ? u.format[0].toUpperCase() + u.format.slice(1) : 'Video') +
         (u.duration_seconds ? ' · ' + fmtDur(u.duration_seconds) : '') +
-        ' · ' + (u.publish_at ? daysAgo(u.publish_at) : '—') +
+        ' · ' + whenText(u) +
         (u.likes || u.comments ? ' · ' + plural(u.likes, 'like', 'likes') + ' · ' + plural(u.comments, 'comment', 'comments') : '') + '</span></div></div>' +
         '<div class="c-ch"><span class="ch">' + dot(u.platform) + esc(u.channel || '—') + '</span></div>' +
         '<div class="c-views">' + (u.status === 'published' ? num(u.views) : '—') + '</div>' +
@@ -454,7 +459,7 @@
         '<div class="trow t4"><div class="c-title">' + thumbHTML(u) + '<div class="ctxt"><a class="tlink" href="/video.html?id=' + u.id + '"><b>' + esc(u.title) + '</b></a><span>' +
         (u.format ? u.format[0].toUpperCase() + u.format.slice(1) : 'Video') +
         (u.duration_seconds ? ' · ' + fmtDur(u.duration_seconds) : '') +
-        ' · ' + (u.publish_at ? daysAgo(u.publish_at) : '—') +
+        ' · ' + whenText(u) +
         (u.likes || u.comments ? ' · ' + plural(u.likes, 'like', 'likes') + ' · ' + plural(u.comments, 'comment', 'comments') : '') + '</span></div></div>' +
         '<div class="c-ch"><span class="ch">' + dot(ch.platform) + esc(ch.name) + '</span></div>' +
         '<div class="c-views">' + num(u.views) + '</div><div class="c-status">' + statusPill(u.status) + '</div></div>').join('')

@@ -576,3 +576,8 @@ body.menu-open .mnav-back{display:block}
 .cmtime{font-size:11px;color:var(--muted)}
 @media (max-width:640px){.vthumb{width:112px;height:63px;flex:0 0 112px}.vhead{gap:10px}}
 .cur-sel{font-size:11.5px;border:1px solid var(--line);border-radius:6px;padding:2px 4px;background:#fff;color:#3A414B}
+
+/* mobile: the table header is hidden, so label the channel cell */
+@media (max-width:640px){
+  .trow .c-ch::before{content:'Channel: ';color:var(--muted);font-size:11.5px}
+}

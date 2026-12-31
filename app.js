@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270101-0450';
+  const BUILD = '20270101-0530';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -161,13 +161,21 @@
   }
   function pct(v) { return (Math.round(Number(v || 0) * 10) / 10) + '%'; }
   function irow(label, val) { return '<div class="irow"><span>' + label + '</span><b>' + val + '</b></div>'; }
-  const BD_TITLES = { traffic_source: 'Traffic source', age_gender: 'Age & gender', country: 'Country', device: 'Device' };
+  const BD_TITLES = { traffic_source: 'Traffic source', age_gender: 'Age & gender', country: 'Country', device: 'Device',
+    playback_location: 'Playback location', subscriber_status: 'Subscribers', device_os: 'Device OS',
+    search_term: 'YouTube search terms', external_site: 'External sites' };
+  const BD_WORD = { SUBSCRIBED: 'Subscribed', UNSUBSCRIBED: 'Not subscribed', ANDROID: 'Android', IOS: 'iOS',
+    WINDOWS: 'Windows', MACOS: 'macOS', LINUX: 'Linux', CHROMEOS: 'ChromeOS', OTHER: 'Other', WEB: 'Web',
+    WATCH: 'Watch page', SHORTS: 'Shorts feed', EMBEDDED: 'Embedded player', CHANNEL: 'Channel page',
+    SEARCH: 'YouTube search', BROWSE: 'Browse', EXTERNAL: 'External' };
   const BD_SOURCE = { YT_SEARCH: 'YouTube search', SUGGESTED_VIDEO: 'Suggested videos', BROWSE: 'Browse features',
     SHORTS_FEED: 'Shorts feed', YT_CHANNEL: 'Channel pages', YT_OTHER: 'Other YouTube features', EXTERNAL: 'External',
     PLAYLIST: 'Playlists', END_SCREEN: 'End screens', HASHTAGS: 'Hashtags', ADVERTISING: 'Advertising',
     NO_LINK_OTHER: 'Direct / unknown', LIVE_REDIRECT: 'Live redirect' };
   function bdLabel(kind, label) {
     const raw = String(label || '');
+    if (kind === 'search_term' || kind === 'external_site') return raw || '(not set)';
+    if (BD_WORD[raw]) return BD_WORD[raw];
     if (kind === 'traffic_source') return BD_SOURCE[raw] || raw.replace(/_/g, ' ').toLowerCase().replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); });
     if (kind === 'age_gender') return raw.replace('age', '').replace('gender', ' · ').replace(/^([0-9]+-[0-9]+)/, '$1 ').trim();
     if (kind === 'country') { try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(raw) || raw; } catch (e) { return raw; } }
@@ -373,15 +381,19 @@
     const chMeta = [ch.country,
       ch.channel_created_at ? 'Joined ' + fmtDate(ch.channel_created_at) : null,
       ch.total_views ? num(ch.total_views) + ' total views' : null,
-      ch.video_count ? num(ch.video_count) + ' videos' : null
+      ch.video_count ? num(ch.video_count) + ' videos' : null,
+      ch.default_language ? 'Language ' + ch.default_language : null
     ].filter(Boolean).join(' · ');
+    const chTags = [ch.topics ? 'Topics: ' + ch.topics : null, ch.keywords ? 'Keywords: ' + ch.keywords : null]
+      .filter(Boolean).join(' · ');
 
     c.innerHTML =
       '<section class="panel chhead">' +
       '<span class="chavatar ' + pclass(ch.platform) + '">' + (ch.avatar ? '<img src="' + esc(ch.avatar) + '" alt="">' : esc((ch.name || '?').slice(0, 2).toUpperCase())) + '</span>' +
       '<div class="chid">' + platPill(ch.platform) + '<h2>' + esc(ch.name) + '</h2><p>' + esc(ch.handle || '') + '</p>' +
       (ch.description ? '<p class="chdesc">' + esc(ch.description) + '</p>' : '') +
-      (chMeta ? '<p class="chmeta">' + esc(chMeta) + '</p>' : '') + '</div>' +
+      (chMeta ? '<p class="chmeta">' + esc(chMeta) + '</p>' : '') +
+      (chTags ? '<p class="chmeta">' + esc(chTags) + '</p>' : '') + '</div>' +
       '<div class="chacts"><span class="pill ok">Connected</span>' +
       '<button class="btn btn-ghost" id="sync-btn">Sync now</button>' +
       '<button class="iconbtn" id="disconnect" title="Disconnect">' + ICON.dots + '</button></div>' +
@@ -415,7 +427,7 @@
           irow('Revenue', money(ins.revenue_cents))) +
       '</div></section></div>' +
       (Object.keys(bd).length ? '<section class="panel"><div class="panel-head"><div><h2>Where views come from</h2><p>Last 30 days</p></div></div>' +
-        ['traffic_source', 'age_gender', 'country', 'device'].filter(function (k) { return bd[k] && bd[k].length; })
+        ['traffic_source', 'search_term', 'external_site', 'playback_location', 'age_gender', 'country', 'device_os', 'device', 'subscriber_status'].filter(function (k) { return bd[k] && bd[k].length; })
           .map(function (k) { return breakdownHTML(k, bd[k]); }).join('') + '</section>' : '') +
       (d.playlists && d.playlists.length ? '<section class="panel"><div class="panel-head"><div><h2>Playlists</h2><p>' + d.playlists.length + ' on this channel</p></div></div>' +
         d.playlists.map(function (p) {
@@ -482,6 +494,9 @@
       '<div><b>' + fmtDur(avgDur) + '</b><span>avg view duration</span></div>' +
       '<div><b>' + (u.avg_view_percentage ? pct(u.avg_view_percentage) : '—') + '</b><span>avg view %</span></div>' +
       '</div></section>' +
+      ((d.daily || []).length ? '<section class="panel"><div class="panel-head"><div><h2>Views per day</h2><p>Last 30 days</p></div></div>' +
+        '<div class="bars">' + barsHTML(d.daily.map(function (x) { return { views: x.views }; })) + '</div>' +
+        '<div class="blabels">' + d.daily.map(function (x) { return '<span>' + (x.day ? fmtDate(x.day).replace(/ \d{4}$/, '') : '') + '</span>'; }).join('') + '</div></section>' : '') +
       '<div class="grid2">' +
       '<section class="panel"><div class="panel-head"><div><h2>Audience retention</h2><p>Share still watching, start to end</p></div></div>' +
       (ret.length ? '<div class="ret">' + ret.map(function (r) {

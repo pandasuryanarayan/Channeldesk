@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270101-1710';
+  const BUILD = '20270101-1800';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -569,13 +569,6 @@
     document.title = 'ChannelDesk — ' + u.title;
     const h1 = document.querySelector('#topbar h1'); if (h1) h1.textContent = u.title;
 
-    const delBtn = document.getElementById('del-upload');
-    if (delBtn) delBtn.onclick = async function () {
-      if (!confirm('Delete this upload from ChannelDesk?')) return;
-      try { await api('/api/uploads/' + encodeURIComponent(id), { method: 'DELETE' }); location.href = '/uploads.html'; }
-      catch (e) { alert(e.message); }
-    };
-
     const ret = d.retention || [];
     const maxRatio = Math.max.apply(null, ret.map(function (r) { return r.watch_ratio; }).concat([0.0001]));
     const avgDur = u.views ? Math.round((u.watch_time_seconds || 0) / u.views) : 0;
@@ -587,7 +580,7 @@
       '<p>' + esc((d.channel && d.channel.name) || '') + (u.publish_at ? ' · ' + fmtDate(u.publish_at) : '') +
       (u.duration_seconds ? ' · ' + fmtDur(u.duration_seconds) : '') +
       (u.privacy_status ? ' · ' + esc(u.privacy_status) : '') + '</p></div>' +
-      '<button class="btn btn-ghost btn-sm btn-line" id="del-upload" title="Delete this upload from ChannelDesk">Delete</button></div>' +
+      '</div>' +
       '<div class="chstats">' +
       '<div><b>' + num(u.views) + '</b><span>views</span></div>' +
       '<div><b>' + num(u.likes) + '</b><span>likes</span></div>' +

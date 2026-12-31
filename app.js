@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270101-1430';
+  const BUILD = '20270101-1500';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -111,7 +111,7 @@
       '<h1>' + esc(title) + '</h1><span class="grow"></span>' +
       '<div class="search">' + ICON.search + '<span>Search uploads</span></div>' +
       '<button class="iconbtn" aria-label="Notifications">' + ICON.bell + '</button>' +
-      '<a class="btn btn-primary" href="/log-upload.html">' + ICON.plus + ' Log upload</a>';
+      '<a class="btn btn-primary" href="/log-upload.html">' + ICON.plus + ' Schedule upload</a>';
 
     // mobile menu: the hamburger opens the sidebar as a drawer over the page
     const mBtn = document.querySelector('.m-menu');
@@ -129,7 +129,7 @@
       $('#nextup-title').textContent = up ? up.title : 'Nothing scheduled';
       $('#nextup-meta').innerHTML = up
         ? dot(up.platform) + esc((up.channel || '—') + ' · ' + fmtDate(up.publish_at) + ', ' + fmtTime(up.publish_at))
-        : 'Log an upload to plan one';
+        : 'Schedule an upload to plan one';
       $('#user-channels').textContent = d.kpi.channels + ' channel' + (d.kpi.channels === 1 ? '' : 's');
     }).catch(function () { /* shell still renders */ });
   }
@@ -251,7 +251,7 @@
       new Date(u.publish_at).toLocaleString('en-IN', { month: 'short' }) + '</span></div>' +
       '<div class="lrmain"><b>' + esc(u.title) + '</b><span>' + dot(u.platform) + esc((u.channel || '—') + ' · ' + fmtTime(u.publish_at)) + '</span></div>' +
       statusPill(u.status) + '</div>').join('')
-      : '<p class="note-line">Nothing scheduled. <a class="link" href="/log-upload.html">Log an upload →</a></p>';
+      : '<p class="note-line">Nothing scheduled. <a class="link" href="/log-upload.html">Schedule an upload →</a></p>';
 
     $('#recent-list').innerHTML = d.recent.length ? d.recent.map((u) =>
       '<div class="trow t3"><div class="c-title"><b>' + esc(u.title) + '</b><span>Published ' + fmtDate(u.publish_at) + '</span></div>' +
@@ -302,7 +302,7 @@
         '<div class="c-ch"><span class="ch">' + dot(u.platform) + esc(u.channel || '—') + '</span></div>' +
         '<div class="c-views">' + (u.status === 'published' ? num(u.views) : '—') + '</div>' +
         '<div class="c-status">' + statusPill(u.status) + '</div></div>').join('')
-        : '<p class="note-line" style="padding:14px 2px">No uploads match. <a class="link" href="/log-upload.html">Log an upload →</a></p>';
+        : '<p class="note-line" style="padding:14px 2px">No uploads match. <a class="link" href="/log-upload.html">Schedule an upload →</a></p>';
     }
 
     $('#seg-platform').addEventListener('click', function (e) {
@@ -530,7 +530,7 @@
         }).join('') + '</section>' : '') +
       '<section class="panel tblpanel"><div class="panel-head" style="padding:10px 2px 0;margin-bottom:6px">' +
       '<div><h2>Uploads on this channel</h2><p>' + d.uploads.length + ' shown</p></div>' +
-      '<a class="link" href="/log-upload.html">Log an upload →</a></div>' +
+      '<a class="link" href="/log-upload.html">Schedule an upload →</a></div>' +
       '<div class="thead t4"><span>Video</span><span>Channel</span><span style="text-align:right">Views</span><span style="text-align:right">Status</span></div>' +
       (d.uploads.length ? d.uploads.map((u) =>
         '<div class="trow t4"><div class="c-title">' + thumbHTML(u) + '<div class="ctxt"><a class="tlink" href="/video.html?id=' + u.id + '"><b>' + esc(u.title) + '</b></a><span>' +
@@ -743,18 +743,16 @@
     const c = $('#content');
     c.innerHTML =
       '<div class="formwrap"><section class="panel"><form class="formgrid" id="upload-form">' +
-      '<div class="field"><label for="f-title">Video title</label><input class="inp" id="f-title" name="title" required maxlength="200" placeholder="e.g. RAG on a ₹40K laptop"></div>' +
+      '<div class="field"><label for="f-title">What are you uploading?</label><input class="inp" id="f-title" name="title" required maxlength="200" placeholder="e.g. EP 16 | King in Disguise"></div>' +
       '<div class="field"><label>Channel</label><div class="chips" id="chips"></div></div>' +
-      '<div class="fieldrow"><div class="field"><label>Format</label><select class="inp" id="f-format" name="format">' +
+      '<div class="fieldrow"><div class="field"><label for="f-format">Format</label><select class="inp" id="f-format" name="format">' +
       '<option value="video">Video</option><option value="short">Short</option><option value="reel">Reel</option><option value="post">Post</option></select></div>' +
-      '<div class="field"><label>Status</label><select class="inp" id="f-status" name="status">' +
-      '<option value="published">Published</option><option value="scheduled">Scheduled</option><option value="draft">Draft</option></select></div></div>' +
-      '<div class="fieldrow"><div class="field"><label for="f-date">Publish date</label><input class="inp" type="date" id="f-date" name="date"></div>' +
-      '<div class="field"><label for="f-time">Time</label><input class="inp" type="time" id="f-time" name="time" value="20:00"></div></div>' +
-      '<div class="field"><label for="f-url">Video link</label><input class="inp" id="f-url" name="video_url" placeholder="https://youtu.be/…"></div>' +
-      '<div class="field"><label for="f-desc">Description or notes</label><textarea class="inp ta" id="f-desc" name="description" rows="3"></textarea></div>' +
-      '<div class="formfoot"><a class="btn btn-ghost" href="/uploads.html">Cancel</a><span class="spacer"></span>' +
-      '<button class="btn btn-primary" type="submit" id="save-btn">Save upload</button></div>' +
+      '<div class="field"><label for="f-date">Upload date</label><input class="inp" type="date" id="f-date" name="date" required></div></div>' +
+      '<div class="fieldrow"><div class="field"><label for="f-time">Time</label><input class="inp" type="time" id="f-time" name="time" value="20:00"></div>' +
+      '<div class="field"><label>&nbsp;</label><span class="note-line" style="padding-top:10px">Shown as a reminder on the calendar and in Upcoming.</span></div></div>' +
+      '<div class="field"><label for="f-desc">Notes (optional)</label><textarea class="inp ta" id="f-desc" name="description" rows="3" placeholder="Idea, script link, thumbnail note…"></textarea></div>' +
+      '<div class="formfoot"><a class="btn btn-ghost" href="/calendar.html">Cancel</a><span class="spacer"></span>' +
+      '<button class="btn btn-primary" type="submit" id="save-btn">Schedule upload</button></div>' +
       '</form></section>' +
       '<aside class="panel"><div class="panel-head" style="margin-bottom:6px"><div><h2>Preview</h2><p>How it will look</p></div></div>' +
       '<div class="prevcard" id="preview"></div></aside></div>';
@@ -781,10 +779,10 @@
       const ch = selectedChannel();
       $('#preview').innerHTML = '<span class="pk">Preview</span><h4>' + esc($('#f-title').value || 'Untitled upload') + '</h4>' +
         '<div class="pm">' + (ch ? dot(ch.platform) + esc(ch.name) : 'No channel') + ' · ' + esc($('#f-format').value) + '</div>' +
-        '<div class="prow">' + statusPill($('#f-status').value) + '<span class="pm" style="margin:0">' +
-        esc($('#f-date').value ? $('#f-date').value : 'No date') + '</span></div>';
+        '<div class="prow">' + statusPill('scheduled') + '<span class="pm" style="margin:0">' +
+        esc($('#f-date').value ? $('#f-date').value + ' · ' + ($('#f-time').value || '20:00') : 'No date') + '</span></div>';
     }
-    ['f-title', 'f-format', 'f-status', 'f-date'].forEach((id) => $('#' + id).addEventListener('input', updatePreview));
+    ['f-title', 'f-format', 'f-date', 'f-time'].forEach((id) => $('#' + id).addEventListener('input', updatePreview));
     updatePreview();
 
     $('#upload-form').addEventListener('submit', async function (e) {
@@ -792,24 +790,24 @@
       const btn = $('#save-btn'); btn.disabled = true; btn.textContent = 'Saving…';
       try {
         const ch = selectedChannel();
-        const date = $('#f-date').value, time = $('#f-time').value || '00:00';
-        const publishAt = date ? new Date(date + 'T' + time).toISOString() : null;
+        const date = $('#f-date').value, time = $('#f-time').value || '20:00';
+        if (!date) throw new Error('Pick the upload date');
+        const publishAt = new Date(date + 'T' + time).toISOString();
         await api('/api/uploads', {
           method: 'POST',
           body: JSON.stringify({
             title: $('#f-title').value,
             channel_id: ch ? ch.id : null,
             format: $('#f-format').value,
-            status: $('#f-status').value,
+            status: 'scheduled',
             publish_at: publishAt,
-            video_url: $('#f-url').value || null,
             description: $('#f-desc').value || null
           })
         });
-        location.href = '/uploads.html';
+        location.href = '/calendar.html';
       } catch (err) {
         alert(err.message);
-        btn.disabled = false; btn.textContent = 'Save upload';
+        btn.disabled = false; btn.textContent = 'Schedule upload';
       }
     });
   };
@@ -851,7 +849,7 @@
 
   async function boot() {
     const page = document.body.dataset.page;
-    const titles = { overview: 'Overview', uploads: 'Uploads', calendar: 'Calendar', channels: 'Channels', channel: 'Channel', video: 'Video', analytics: 'Analytics', connect: 'Connect channels', 'log-upload': 'Log upload' };
+    const titles = { overview: 'Overview', uploads: 'Uploads', calendar: 'Calendar', channels: 'Channels', channel: 'Channel', video: 'Video', analytics: 'Analytics', connect: 'Connect channels', 'log-upload': 'Schedule upload' };
     if (page === 'login') return;
 
     // A cached older copy of this page is possible (Slate caches long): check

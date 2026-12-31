@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270101-0030';
+  const BUILD = '20270101-0100';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -106,6 +106,16 @@
       '<div class="search">' + ICON.search + '<span>Search uploads</span></div>' +
       '<button class="iconbtn" aria-label="Notifications">' + ICON.bell + '</button>' +
       '<a class="btn btn-primary" href="/log-upload.html">' + ICON.plus + ' Log upload</a>';
+
+    // mobile menu: the hamburger opens the sidebar as a drawer over the page
+    const mBtn = document.querySelector('.m-menu');
+    if (mBtn) {
+      let back = document.querySelector('.mnav-back');
+      if (!back) { back = document.createElement('div'); back.className = 'mnav-back'; document.body.appendChild(back); }
+      mBtn.addEventListener('click', function () { document.body.classList.toggle('menu-open'); });
+      back.addEventListener('click', function () { document.body.classList.remove('menu-open'); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') document.body.classList.remove('menu-open'); });
+    }
 
     // next-up card from the overview endpoint
     api('/api/overview').then(function (d) {

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20261231-1930';
+  const BUILD = '20261231-1955';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -519,7 +519,13 @@
     if (page === 'login') return;
     checkVersion();
 
-    await renderShell(page, titles[page] || 'ChannelDesk');
+    try {
+      await renderShell(page, titles[page] || 'ChannelDesk');
+    } catch (e) {
+      $('#content').innerHTML = '<section class="panel"><p class="note-line">Could not load: ' + esc(e.message) + '</p></section>';
+      console.error(e);
+      return;
+    }
     try {
       if (pages[page]) await pages[page]();
     } catch (e) {

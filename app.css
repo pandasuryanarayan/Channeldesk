@@ -587,3 +587,15 @@ body.menu-open .mnav-back{display:block}
 /* calendar chips: scheduled time + scheduled marker */
 .ev .evt{font-family:Manrope;font-weight:700;font-size:9.5px;flex:0 0 auto;letter-spacing:.01em}
 .ev.sch{background:#fff;border:1px dashed rgba(15,17,21,.30);color:#1B1F24}
+
+/* calendar: day detail panel shown after tapping a date */
+.cell{cursor:pointer}
+.cell.sel{box-shadow:inset 0 0 0 1.6px var(--accent);border-radius:4px}
+.calday{display:none;border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.calday-h{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;margin-bottom:6px}
+.calday-row{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line2)}
+.calday-row:last-child{border-bottom:0}
+.calday-row b{font-family:Manrope;font-size:11.5px;min-width:64px}
+.cdr-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+.cdr-t{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cdr-m{font-size:11.5px;color:var(--muted)}

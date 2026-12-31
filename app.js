@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270101-1130';
+  const BUILD = '20270101-1200';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -334,7 +334,7 @@
         const key = day.toISOString().slice(0, 10);
         const out = day.getUTCMonth() !== m - 1;
         const evs = byDay[key] || [];
-        cells.push('<div class="cell' + (out ? ' out' : '') + (key === today ? ' today' : '') + '">' +
+        cells.push('<div class="cell' + (out ? ' out' : '') + (key === today ? ' today' : '') + '" data-day="' + key + '">' +
           '<span class="dn">' + day.getUTCDate() + '</span>' +
           evs.map((e) => '<div class="ev ' + pclass(e.platform) + (e.status === 'scheduled' ? ' sch' : '') + '" title="' +
             esc(e.title + ' · ' + fmtTime(e.publish_at) + (e.status === 'scheduled' ? ' · scheduled' : '')) + '">' +
@@ -349,7 +349,32 @@
         '<button class="btn btn-ghost" id="today">Today</button>' +
         '<button class="iconbtn" id="next" aria-label="Next month">›</button></div></div>' +
         '<div class="calgrid"><div class="dow">Mon</div><div class="dow">Tue</div><div class="dow">Wed</div><div class="dow">Thu</div><div class="dow">Fri</div><div class="dow">Sat</div><div class="dow">Sun</div>' +
-        cells.join('') + '</div>';
+        cells.join('') + '</div>' +
+        '<div class="calday" id="cal-day"></div>';
+
+      // tapping a date shows that day's uploads below the grid (the main way on mobile,
+      // where the chips inside the cells are hidden)
+      const dayBox = $('#cal-day');
+      function showDay(key) {
+        const evs = byDay[key] || [];
+        const dt = new Date(key + 'T00:00:00Z');
+        const label = dt.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+        dayBox.innerHTML = '<div class="calday-h">' + esc(label) + '</div>' +
+          (evs.length ? evs.map(function (e) {
+            return '<div class="calday-row"><b>' + fmtTime(e.publish_at) + '</b>' +
+              '<div class="cdr-main"><span class="cdr-t">' + esc(e.title) + '</span>' +
+              '<span class="cdr-m">' + dot(e.platform) + esc(e.channel || '') + ' · ' + (e.status === 'scheduled' ? 'Scheduled' : 'Published') + '</span></div>' +
+              '<a class="link" href="/video.html?id=' + e.id + '">Open</a></div>';
+          }).join('') : '<p class="note-line">Nothing on this day.</p>');
+        dayBox.style.display = 'block';
+      }
+      $$('#cal-panel .cell').forEach(function (cell) {
+        cell.addEventListener('click', function () {
+          $$('#cal-panel .cell').forEach(function (x) { x.classList.remove('sel'); });
+          cell.classList.add('sel');
+          showDay(cell.dataset.day);
+        });
+      });
 
       $('#cal-side').innerHTML = '<div class="panel-head"><div><h2>Next 7 days</h2><p>' + d.next7.length + ' scheduled</p></div></div>' +
         (d.next7.length ? d.next7.map((u) =>

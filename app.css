@@ -537,3 +537,4 @@ input.inp:focus,select.inp:focus,textarea.inp:focus{outline:none;border-color:va
 .boot .sp{width:26px;height:26px;border-radius:50%;border:3px solid #E6E8EC;border-top-color:#0F62FE;animation:cdspin .8s linear infinite}
 .boot .bt{font-size:12.5px;color:#69707B;letter-spacing:.01em}
 @keyframes cdspin{to{transform:rotate(360deg)}}
+.autherr{font-size:12.5px;color:#B42318;background:#FDECEA;border:1px solid #F7C9C4;border-radius:8px;padding:8px 10px;margin-top:10px}

@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<link rel="icon" href="/favicon.ico?v=20261231-2300" sizes="any">
-<link rel="icon" href="/favicon.svg?v=20261231-2300" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261231-2300">
-<meta name="cd-build" content="20261231-2300">
+<link rel="icon" href="/favicon.ico?v=20261231-2350" sizes="any">
+<link rel="icon" href="/favicon.svg?v=20261231-2350" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261231-2350">
+<meta name="cd-build" content="20261231-2350">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ChannelDesk — Sign in</title>
-<link rel="stylesheet" href="/app.css?v=20261231-2300">
+<link rel="stylesheet" href="/app.css?v=20261231-2350">
 </head>
 <body data-page="login">
 <div id="boot" class="boot" role="status" aria-live="polite"><span class="sp"></span><span class="bt">Loading…</span></div>
@@ -40,6 +40,7 @@
           <span>Continue with Google</span><span class="arr">YouTube</span>
         </a>
       </div>
+      <p class="autherr" id="auth-err" style="display:none"></p>
       <p class="authnote"><b>What we read:</b> your channel names, video list and view counts. We never post, comment or delete anything on your behalf.</p>
       <p class="legal">By continuing you agree to our Terms and Privacy Policy.</p>
     </div>
@@ -49,6 +50,18 @@
 <script>
   var API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   document.getElementById('google-btn').href = API_BASE + '/auth/google';
+  // Show why a sign-in attempt failed (the backend redirects back with ?error=…).
+  var err = new URLSearchParams(location.search).get('error');
+  if (err) {
+    var el = document.getElementById('auth-err');
+    var msg = {
+      state: 'Sign-in expired or the browser blocked the cookie — try again.',
+      userinfo: 'Google did not return your profile — try again.',
+      server: 'The server could not finish the sign-in — try again in a moment.'
+    }[err] || ('Google sign-in failed: ' + err);
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
   // If already signed in, skip the login screen.
   fetch(API_BASE + '/api/me', { credentials: 'include' }).then(function (r) { return r.json(); })
     .then(function (d) {

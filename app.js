@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20261231-2210';
+  const BUILD = '20261231-2300';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -500,21 +500,29 @@
   // A deploy changes version.json; an open tab notices and reloads once with
   // the new build id in the URL so the browser fetches the new files.
   let lastCheck = 0;
-  async function checkVersion() {
-    if (Date.now() - lastCheck < 60000) return;
+  // Returns true when it has started a reload to a newer build — the caller
+  // must then stop, the page is going away.
+  async function checkVersion(force) {
+    if (!force && Date.now() - lastCheck < 60000) return false;
     lastCheck = Date.now();
     try {
-      const res = await fetch('/version.json?t=' + Date.now(), { cache: 'no-store' });
-      if (!res.ok) return;
+      const ctl = new AbortController();
+      const timer = setTimeout(function () { ctl.abort(); }, 2500);
+      const res = await fetch('/version.json?t=' + Date.now(), { cache: 'no-store', signal: ctl.signal });
+      clearTimeout(timer);
+      if (!res.ok) return false;
       const v = await res.json();
-      if (!v.build || v.build === BUILD) return;
+      if (!v.build || v.build === BUILD) return false;
       const key = 'cd_reload_' + v.build;
-      if (sessionStorage.getItem(key)) return;
+      if (sessionStorage.getItem(key)) return false;
       sessionStorage.setItem(key, '1');
       const params = new URLSearchParams(location.search);
       params.set('v', v.build);
       location.replace(location.pathname + '?' + params.toString() + location.hash);
-    } catch (e) { /* offline or blocked — keep the page as it is */ }
+      return true;
+    } catch (e) {
+      return false; // offline / slow / blocked — carry on with the current page
+    }
   }
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible') checkVersion();
@@ -527,7 +535,11 @@
     const page = document.body.dataset.page;
     const titles = { overview: 'Overview', uploads: 'Uploads', calendar: 'Calendar', channels: 'Channels', channel: 'Channel', analytics: 'Analytics', connect: 'Connect channels', 'log-upload': 'Log upload' };
     if (page === 'login') return;
-    checkVersion();
+
+    // A cached older copy of this page is possible (Slate caches long): check
+    // version.json first and reload if a newer build exists, before drawing
+    // anything at all.
+    if (await checkVersion(true)) return;
 
     try {
       await renderShell(page, titles[page] || 'ChannelDesk');

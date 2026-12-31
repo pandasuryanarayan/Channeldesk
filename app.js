@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270101-1230';
+  const BUILD = '20270101-1300';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -247,12 +247,22 @@
   };
 
   pages.uploads = async function () {
-    const state = { platform: '', status: '' };
+    const state = { platform: '', status: '', channel: '' };
     const c = $('#content');
+    const chs = await api('/api/channels');
+    const chPick = chs.channels.length > 1
+      ? '<label class="chpick">Channel: <select id="ch-sel">' +
+        '<option value="">All channels</option>' +
+        chs.channels.map(function (x) {
+          return '<option value="' + x.id + '">' + esc(x.name) +
+            (x.platform && x.platform !== 'youtube' ? ' (' + x.platform + ')' : '') + '</option>';
+        }).join('') + '</select></label>'
+      : '';
     c.innerHTML =
       '<div class="filters">' +
       '<div class="seg" id="seg-platform"><button class="on" data-v="">All</button><button data-v="youtube">YouTube</button><button data-v="instagram">Instagram</button><button data-v="facebook">Facebook</button></div>' +
       '<div class="seg" id="seg-status"><button class="on" data-v="">Any status</button><button data-v="published">Published</button><button data-v="scheduled">Scheduled</button><button data-v="draft">Draft</button></div>' +
+      chPick +
       '<span class="count" id="count"></span></div>' +
       '<section class="panel tblpanel"><div class="thead t4"><span>Video</span><span>Channel</span><span style="text-align:right">Views</span><span style="text-align:right">Status</span></div>' +
       '<div id="rows"></div></section>';
@@ -261,6 +271,7 @@
       const q = new URLSearchParams();
       if (state.platform) q.set('platform', state.platform);
       if (state.status) q.set('status', state.status);
+      if (state.channel) q.set('channel', state.channel);
       const d = await api('/api/uploads?' + q.toString());
       $('#count').textContent = d.uploads.length + ' upload' + (d.uploads.length === 1 ? '' : 's');
       $('#rows').innerHTML = d.uploads.length ? d.uploads.map((u) =>
@@ -285,6 +296,8 @@
       $$('#seg-status button').forEach((x) => x.classList.toggle('on', x === b));
       state.status = b.dataset.v; load();
     });
+    const upCh = document.getElementById('ch-sel');
+    if (upCh) upCh.onchange = function () { state.channel = this.value; load(); };
     await load();
   };
 

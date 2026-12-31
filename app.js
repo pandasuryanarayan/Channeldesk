@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20261231-1955';
+  const BUILD = '20261231-2130';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -80,6 +80,14 @@
     const top = $('#topbar');
     const me = await api('/api/me');
     const user = me.user;
+    if (!user) {
+      // Not signed in: leave for the login page before drawing anything, so the
+      // dashboard never flashes on screen first.
+      location.replace('/login.html');
+      const e = new Error('login required');
+      e.code = 'LOGIN';
+      throw e;
+    }
 
     side.innerHTML =
       '<div class="brand"><span class="mark"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.5h14M5 12h9M5 17.5h14"/><circle cx="18" cy="12" r="2.2" fill="#fff" stroke="none"/></svg></span><span class="bname">ChannelDesk</span></div>' +
@@ -522,6 +530,7 @@
     try {
       await renderShell(page, titles[page] || 'ChannelDesk');
     } catch (e) {
+      if (e && e.code === 'LOGIN') return; // already navigating to the login page
       $('#content').innerHTML = '<section class="panel"><p class="note-line">Could not load: ' + esc(e.message) + '</p></section>';
       console.error(e);
       return;

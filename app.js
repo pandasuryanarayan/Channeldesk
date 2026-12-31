@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270101-0930';
+  const BUILD = '20270101-1000';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -544,14 +544,17 @@
     ]);
     const c = $('#content');
     const maxCh = Math.max.apply(null, d.byChannel.map((x) => Number(x.uploads)).concat([1]));
-    const picker = chs.channels.length > 1
-      ? '<div class="filters"><label class="chpick">Channel: <select id="ch-sel">' +
-        '<option value="">All channels</option>' +
-        chs.channels.map(function (x) {
-          return '<option value="' + x.id + '"' + (String(x.id) === sel ? ' selected' : '') + '>' +
-            esc(x.name) + (x.platform && x.platform !== 'youtube' ? ' (' + x.platform + ')' : '') + '</option>';
-        }).join('') + '</select></label></div>'
-      : '';
+    const picker = '<div class="filters">' +
+      (chs.channels.length > 1
+        ? '<label class="chpick">Channel: <select id="ch-sel">' +
+          '<option value="">All channels</option>' +
+          chs.channels.map(function (x) {
+            return '<option value="' + x.id + '"' + (String(x.id) === sel ? ' selected' : '') + '>' +
+              esc(x.name) + (x.platform && x.platform !== 'youtube' ? ' (' + x.platform + ')' : '') + '</option>';
+          }).join('') + '</select></label>'
+        : '') +
+      '<button class="btn btn-ghost btn-sm btn-line" id="refresh-btn" title="Fetch the latest numbers from YouTube">Refresh</button>' +
+      '</div>';
     c.innerHTML = picker +
       '<div class="kpis">' +
       kpiCard('Views · last 30 days', num(d.kpi.views30d)) +
@@ -586,6 +589,36 @@
     if (chSel) chSel.onchange = function () {
       location.href = '/analytics.html' + (this.value ? '?channel=' + encodeURIComponent(this.value) : '');
     };
+
+    // Refresh: manual sync of all channels, at most once every 5 minutes.
+    const rb = document.getElementById('refresh-btn');
+    if (rb) {
+      const GAP = 5 * 60 * 1000;
+      const mark = function () { try { localStorage.setItem('cd_refresh', String(Date.now())); } catch (e) {} };
+      const lockIfRecent = function () {
+        let t = 0;
+        try { t = Number(localStorage.getItem('cd_refresh') || 0); } catch (e) {}
+        if (t && Date.now() - t < GAP) {
+          const left = Math.ceil((GAP - (Date.now() - t)) / 60000);
+          rb.disabled = true;
+          rb.textContent = 'Refresh in ' + left + ' min';
+          return true;
+        }
+        return false;
+      };
+      lockIfRecent();
+      rb.onclick = async function () {
+        rb.disabled = true; rb.textContent = 'Refreshing…';
+        try {
+          await api('/api/refresh', { method: 'POST' });
+          mark();
+          location.reload();
+        } catch (e) {
+          alert(e.message);
+          if (!lockIfRecent()) { rb.disabled = false; rb.textContent = 'Refresh'; }
+        }
+      };
+    }
   };
 
   pages.connect = async function () {

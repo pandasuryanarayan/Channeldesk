@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270101-1100';
+  const BUILD = '20270101-1130';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -336,7 +336,9 @@
         const evs = byDay[key] || [];
         cells.push('<div class="cell' + (out ? ' out' : '') + (key === today ? ' today' : '') + '">' +
           '<span class="dn">' + day.getUTCDate() + '</span>' +
-          evs.map((e) => '<div class="ev ' + pclass(e.platform) + '"><span>' + esc(e.title) + '</span></div>').join('') +
+          evs.map((e) => '<div class="ev ' + pclass(e.platform) + (e.status === 'scheduled' ? ' sch' : '') + '" title="' +
+            esc(e.title + ' · ' + fmtTime(e.publish_at) + (e.status === 'scheduled' ? ' · scheduled' : '')) + '">' +
+            '<b class="evt">' + fmtTime(e.publish_at) + '</b><span>' + esc(e.title) + '</span></div>').join('') +
           '<div class="edots">' + evs.map((e) => '<i class="dot ' + pclass(e.platform) + '"></i>').join('') + '</div></div>');
       }
 

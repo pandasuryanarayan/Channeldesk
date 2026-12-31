@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270101-0330';
+  const BUILD = '20270101-0400';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -245,7 +245,7 @@
       const d = await api('/api/uploads?' + q.toString());
       $('#count').textContent = d.uploads.length + ' upload' + (d.uploads.length === 1 ? '' : 's');
       $('#rows').innerHTML = d.uploads.length ? d.uploads.map((u) =>
-        '<div class="trow t4"><div class="c-title">' + thumbHTML(u) + '<div class="ctxt"><b>' + esc(u.title) + '</b><span>' +
+        '<div class="trow t4"><div class="c-title">' + thumbHTML(u) + '<div class="ctxt"><a class="tlink" href="/video.html?id=' + u.id + '"><b>' + esc(u.title) + '</b></a><span>' +
         (u.format ? u.format[0].toUpperCase() + u.format.slice(1) : 'Video') +
         (u.duration_seconds ? ' · ' + fmtDur(u.duration_seconds) : '') +
         ' · ' + (u.publish_at ? daysAgo(u.publish_at) : '—') +
@@ -417,12 +417,19 @@
       (Object.keys(bd).length ? '<section class="panel"><div class="panel-head"><div><h2>Where views come from</h2><p>Last 30 days</p></div></div>' +
         ['traffic_source', 'age_gender', 'country', 'device'].filter(function (k) { return bd[k] && bd[k].length; })
           .map(function (k) { return breakdownHTML(k, bd[k]); }).join('') + '</section>' : '') +
+      (d.playlists && d.playlists.length ? '<section class="panel"><div class="panel-head"><div><h2>Playlists</h2><p>' + d.playlists.length + ' on this channel</p></div></div>' +
+        d.playlists.map(function (p) {
+          const maxPl = Math.max.apply(null, d.playlists.map(function (x) { return x.item_count; }).concat([1]));
+          return '<div class="hrow"><span class="hl">' + esc(p.title) + '</span>' +
+            '<span class="htrack"><i style="width:' + Math.round((p.item_count / maxPl) * 100) + '%"></i></span>' +
+            '<span class="hv">' + num(p.item_count) + '</span></div>';
+        }).join('') + '</section>' : '') +
       '<section class="panel tblpanel"><div class="panel-head" style="padding:10px 2px 0;margin-bottom:6px">' +
       '<div><h2>Uploads on this channel</h2><p>' + d.uploads.length + ' shown</p></div>' +
       '<a class="link" href="/log-upload.html">Log an upload →</a></div>' +
       '<div class="thead t4"><span>Video</span><span>Channel</span><span style="text-align:right">Views</span><span style="text-align:right">Status</span></div>' +
       (d.uploads.length ? d.uploads.map((u) =>
-        '<div class="trow t4"><div class="c-title">' + thumbHTML(u) + '<div class="ctxt"><b>' + esc(u.title) + '</b><span>' +
+        '<div class="trow t4"><div class="c-title">' + thumbHTML(u) + '<div class="ctxt"><a class="tlink" href="/video.html?id=' + u.id + '"><b>' + esc(u.title) + '</b></a><span>' +
         (u.format ? u.format[0].toUpperCase() + u.format.slice(1) : 'Video') +
         (u.duration_seconds ? ' · ' + fmtDur(u.duration_seconds) : '') +
         ' · ' + (u.publish_at ? daysAgo(u.publish_at) : '—') +
@@ -441,6 +448,58 @@
       await api('/api/channels/' + ch.id, { method: 'DELETE' });
       location.href = '/channels.html';
     };
+  };
+
+  pages.video = async function () {
+    const id = new URLSearchParams(location.search).get('id');
+    if (!id) { location.href = '/uploads.html'; return; }
+    const d = await api('/api/uploads/' + encodeURIComponent(id));
+    const u = d.upload;
+    const c = $('#content');
+    document.title = 'ChannelDesk — ' + u.title;
+    const h1 = document.querySelector('#topbar h1'); if (h1) h1.textContent = u.title;
+
+    const ret = d.retention || [];
+    const maxRatio = Math.max.apply(null, ret.map(function (r) { return r.watch_ratio; }).concat([0.0001]));
+    const avgDur = u.views ? Math.round((u.watch_time_seconds || 0) / u.views) : 0;
+
+    c.innerHTML =
+      '<section class="panel">' +
+      '<div class="vhead">' + (u.thumbnail_url ? '<img class="vthumb" src="' + esc(u.thumbnail_url) + '" alt="">' : '') +
+      '<div class="vmeta"><h2>' + esc(u.title) + '</h2>' +
+      '<p>' + esc((d.channel && d.channel.name) || '') + (u.publish_at ? ' · ' + fmtDate(u.publish_at) : '') +
+      (u.duration_seconds ? ' · ' + fmtDur(u.duration_seconds) : '') +
+      (u.privacy_status ? ' · ' + esc(u.privacy_status) : '') + '</p></div></div>' +
+      '<div class="chstats">' +
+      '<div><b>' + num(u.views) + '</b><span>views</span></div>' +
+      '<div><b>' + num(u.likes) + '</b><span>likes</span></div>' +
+      '<div><b>' + num(u.comments) + '</b><span>comments</span></div>' +
+      '<div><b>' + num(u.shares) + '</b><span>shares</span></div>' +
+      '</div>' +
+      '<div class="chstats" style="margin-top:14px">' +
+      '<div><b>' + num(u.impressions) + '</b><span>impressions</span></div>' +
+      '<div><b>' + (u.impressions ? pct(u.impressions_ctr) : '—') + '</b><span>impressions CTR</span></div>' +
+      '<div><b>' + fmtDur(avgDur) + '</b><span>avg view duration</span></div>' +
+      '<div><b>' + (u.avg_view_percentage ? pct(u.avg_view_percentage) : '—') + '</b><span>avg view %</span></div>' +
+      '</div></section>' +
+      '<div class="grid2">' +
+      '<section class="panel"><div class="panel-head"><div><h2>Audience retention</h2><p>Share still watching, start to end</p></div></div>' +
+      (ret.length ? '<div class="ret">' + ret.map(function (r) {
+        return '<i style="height:' + Math.max(2, Math.round((r.watch_ratio / maxRatio) * 110)) + 'px" title="' +
+          Math.round(r.bucket * 100) + '% · ' + (r.watch_ratio * 100).toFixed(1) + '% still watching"></i>';
+      }).join('') + '</div><div class="blabels"><span>0%</span><span>50%</span><span>100%</span></div>'
+        : '<p class="note-line">No retention data yet — it needs a few more views, then a channel sync.</p>') +
+      '</section>' +
+      '<section class="panel"><div class="panel-head"><div><h2>Traffic sources</h2><p>Last 30 days</p></div></div>' +
+      ((d.traffic || []).length ? breakdownHTML('traffic_source', d.traffic) : '<p class="note-line">No traffic data yet — run a channel sync.</p>') +
+      '</section></div>' +
+      '<section class="panel"><div class="panel-head"><div><h2>Comments</h2><p>' + (d.comments || []).length + ' stored · top comments + replies</p></div></div>' +
+      ((d.comments || []).length ? d.comments.map(function (cm) {
+        return '<div class="cm' + (cm.is_reply ? ' reply' : '') + '"><b>' + esc(cm.author) + '</b>' +
+          (cm.likes ? ' <span class="cmlikes">' + num(cm.likes) + ' likes</span>' : '') +
+          '<p>' + esc(cm.text) + '</p><span class="cmtime">' + (cm.published_at ? fmtDate(cm.published_at) : '') + '</span></div>';
+      }).join('') : '<p class="note-line">No comments stored yet — run a sync on the channel.</p>') +
+      '</section>';
   };
 
   pages.analytics = async function () {
@@ -621,7 +680,7 @@
 
   async function boot() {
     const page = document.body.dataset.page;
-    const titles = { overview: 'Overview', uploads: 'Uploads', calendar: 'Calendar', channels: 'Channels', channel: 'Channel', analytics: 'Analytics', connect: 'Connect channels', 'log-upload': 'Log upload' };
+    const titles = { overview: 'Overview', uploads: 'Uploads', calendar: 'Calendar', channels: 'Channels', channel: 'Channel', video: 'Video', analytics: 'Analytics', connect: 'Connect channels', 'log-upload': 'Log upload' };
     if (page === 'login') return;
 
     // A cached older copy of this page is possible (Slate caches long): check

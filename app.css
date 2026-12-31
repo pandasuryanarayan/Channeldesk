@@ -557,3 +557,21 @@ body.menu-open .mnav-back{display:block}
 .chdesc{font-size:12px;color:#3A414B;margin-top:4px;max-width:620px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .chmeta{font-size:11.5px;color:var(--muted);margin-top:3px}
 .bdhead{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;margin:14px 0 4px}
+
+/* ---------- video detail ---------- */
+.vhead{display:flex;gap:14px;align-items:center}
+.vthumb{width:168px;height:94px;border-radius:10px;object-fit:cover;background:var(--surface);flex:0 0 168px}
+.vmeta h2{font-family:Manrope;font-size:19px;font-weight:700;letter-spacing:-.01em}
+.vmeta p{font-size:12px;color:var(--muted);margin-top:3px}
+.tlink{color:inherit;text-decoration:none}
+.tlink:hover b{color:var(--accent)}
+.ret{display:flex;align-items:flex-end;gap:2px;height:118px}
+.ret i{flex:1 1 0;min-width:2px;background:var(--accent);opacity:.85;border-radius:2px 2px 0 0}
+.cm{border-top:1px solid var(--line2);padding:10px 0}
+.cm:first-of-type{border-top:0}
+.cm.reply{margin-left:24px;border-top:0;padding:6px 0}
+.cm b{font-size:12.5px;font-weight:600}
+.cmlikes{font-size:11px;color:var(--muted)}
+.cm p{margin:3px 0;font-size:13px;color:#3A414B}
+.cmtime{font-size:11px;color:var(--muted)}
+@media (max-width:640px){.vthumb{width:112px;height:63px;flex:0 0 112px}.vhead{gap:10px}}

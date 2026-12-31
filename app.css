@@ -596,6 +596,13 @@ body.menu-open .mnav-back{display:block}
 .calday-row{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line2)}
 .calday-row:last-child{border-bottom:0}
 .calday-row b{font-family:Manrope;font-size:11.5px;min-width:64px}
-.cdr-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
-.cdr-t{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cdr-main{flex:1 1 auto;min-width:0;overflow:hidden;display:flex;flex-direction:column;gap:2px}
+.cdr-t{font-size:13px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cdr-m{font-size:11.5px;color:var(--muted)}
+
+@media (max-width:640px){
+  .calday-row{flex-wrap:wrap}
+  .calday-row b{min-width:56px}
+  .cdr-t{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .calday-row .link{margin-left:auto}
+}

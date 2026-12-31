@@ -4,6 +4,7 @@
   "private": true,
   "description": "ChannelDesk frontend \u2014 static HTML/CSS/JS, deployed on Zoho Catalyst Slate",
   "scripts": {
+    "build": "echo \"static site - no build step\"",
     "bump": "node scripts/bump-build.js"
   },
   "engines": {

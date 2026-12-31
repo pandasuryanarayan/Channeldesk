@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270101-0400';
+  const BUILD = '20270101-0410';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -496,7 +496,7 @@
       '<section class="panel"><div class="panel-head"><div><h2>Comments</h2><p>' + (d.comments || []).length + ' stored · top comments + replies</p></div></div>' +
       ((d.comments || []).length ? d.comments.map(function (cm) {
         return '<div class="cm' + (cm.is_reply ? ' reply' : '') + '"><b>' + esc(cm.author) + '</b>' +
-          (cm.likes ? ' <span class="cmlikes">' + num(cm.likes) + ' likes</span>' : '') +
+          (cm.likes ? ' <span class="cmlikes">' + plural(cm.likes, 'like', 'likes') + '</span>' : '') +
           '<p>' + esc(cm.text) + '</p><span class="cmtime">' + (cm.published_at ? fmtDate(cm.published_at) : '') + '</span></div>';
       }).join('') : '<p class="note-line">No comments stored yet — run a sync on the channel.</p>') +
       '</section>';

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270101-0310';
+  const BUILD = '20270101-0330';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -162,13 +162,19 @@
   function pct(v) { return (Math.round(Number(v || 0) * 10) / 10) + '%'; }
   function irow(label, val) { return '<div class="irow"><span>' + label + '</span><b>' + val + '</b></div>'; }
   const BD_TITLES = { traffic_source: 'Traffic source', age_gender: 'Age & gender', country: 'Country', device: 'Device' };
+  const BD_SOURCE = { YT_SEARCH: 'YouTube search', SUGGESTED_VIDEO: 'Suggested videos', BROWSE: 'Browse features',
+    SHORTS_FEED: 'Shorts feed', YT_CHANNEL: 'Channel pages', YT_OTHER: 'Other YouTube features', EXTERNAL: 'External',
+    PLAYLIST: 'Playlists', END_SCREEN: 'End screens', HASHTAGS: 'Hashtags', ADVERTISING: 'Advertising',
+    NO_LINK_OTHER: 'Direct / unknown', LIVE_REDIRECT: 'Live redirect' };
   function bdLabel(kind, label) {
-    if (kind === 'age_gender') {
-      return String(label).replace('age', '').replace('gender', ' · ')
-        .replace(/^([0-9]+-[0-9]+)/, '$1 ').replace('· ', '· ').trim();
-    }
-    return String(label).replace(/_/g, ' ').toLowerCase().replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); });
+    const raw = String(label || '');
+    if (kind === 'traffic_source') return BD_SOURCE[raw] || raw.replace(/_/g, ' ').toLowerCase().replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); });
+    if (kind === 'age_gender') return raw.replace('age', '').replace('gender', ' · ').replace(/^([0-9]+-[0-9]+)/, '$1 ').trim();
+    if (kind === 'country') { try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(raw) || raw; } catch (e) { return raw; } }
+    if (kind === 'device') return raw.charAt(0) + raw.slice(1).toLowerCase();
+    return raw;
   }
+  function plural(n, one, many) { return num(n) + ' ' + (Number(n) === 1 ? one : many); }
   function breakdownHTML(kind, rows) {
     const list = (rows || []).slice().sort(function (a, b) { return b.views - a.views; }).slice(0, 8);
     const max = Math.max.apply(null, list.map(function (r) { return r.views; }).concat([1]));
@@ -243,7 +249,7 @@
         (u.format ? u.format[0].toUpperCase() + u.format.slice(1) : 'Video') +
         (u.duration_seconds ? ' · ' + fmtDur(u.duration_seconds) : '') +
         ' · ' + (u.publish_at ? daysAgo(u.publish_at) : '—') +
-        (u.likes || u.comments ? ' · ' + num(u.likes) + ' likes · ' + num(u.comments) + ' comments' : '') + '</span></div></div>' +
+        (u.likes || u.comments ? ' · ' + plural(u.likes, 'like', 'likes') + ' · ' + plural(u.comments, 'comment', 'comments') : '') + '</span></div></div>' +
         '<div class="c-ch"><span class="ch">' + dot(u.platform) + esc(u.channel || '—') + '</span></div>' +
         '<div class="c-views">' + (u.status === 'published' ? num(u.views) : '—') + '</div>' +
         '<div class="c-status">' + statusPill(u.status) + '</div></div>').join('')
@@ -420,7 +426,7 @@
         (u.format ? u.format[0].toUpperCase() + u.format.slice(1) : 'Video') +
         (u.duration_seconds ? ' · ' + fmtDur(u.duration_seconds) : '') +
         ' · ' + (u.publish_at ? daysAgo(u.publish_at) : '—') +
-        (u.likes || u.comments ? ' · ' + num(u.likes) + ' likes · ' + num(u.comments) + ' comments' : '') + '</span></div></div>' +
+        (u.likes || u.comments ? ' · ' + plural(u.likes, 'like', 'likes') + ' · ' + plural(u.comments, 'comment', 'comments') : '') + '</span></div></div>' +
         '<div class="c-ch"><span class="ch">' + dot(ch.platform) + esc(ch.name) + '</span></div>' +
         '<div class="c-views">' + num(u.views) + '</div><div class="c-status">' + statusPill(u.status) + '</div></div>').join('')
         : '<p class="note-line">No uploads yet.</p>') + '</section>';

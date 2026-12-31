@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270101-1000';
+  const BUILD = '20270101-1100';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -291,10 +291,30 @@
   pages.calendar = async function () {
     const c = $('#content');
     let month = new Date().toISOString().slice(0, 7);
-    c.innerHTML = '<div class="calwrap"><section class="panel" id="cal-panel"></section><aside class="panel calside" id="cal-side"></aside></div>';
+    let channel = new URLSearchParams(location.search).get('channel') || '';
+    const chs = await api('/api/channels');
+    const picker = chs.channels.length > 1
+      ? '<div class="filters"><label class="chpick">Channel: <select id="cal-ch">' +
+        '<option value="">All channels</option>' +
+        chs.channels.map(function (x) {
+          return '<option value="' + x.id + '"' + (String(x.id) === channel ? ' selected' : '') + '>' +
+            esc(x.name) + (x.platform && x.platform !== 'youtube' ? ' (' + x.platform + ')' : '') + '</option>';
+        }).join('') + '</select></label></div>'
+      : '';
+    c.innerHTML = picker + '<div class="calwrap"><section class="panel" id="cal-panel"></section><aside class="panel calside" id="cal-side"></aside></div>';
+
+    const calCh = document.getElementById('cal-ch');
+    if (calCh) calCh.onchange = function () {
+      channel = this.value;
+      const u = new URL(location.href);
+      if (channel) u.searchParams.set('channel', channel); else u.searchParams.delete('channel');
+      history.replaceState(null, '', u);
+      load();
+    };
 
     async function load() {
-      const d = await api('/api/calendar?month=' + encodeURIComponent(month));
+      const d = await api('/api/calendar?month=' + encodeURIComponent(month) +
+        (channel ? '&channel=' + encodeURIComponent(channel) : ''));
       const [y, m] = month.split('-').map(Number);
       const first = new Date(Date.UTC(y, m - 1, 1));
       const start = new Date(first);

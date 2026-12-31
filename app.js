@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270101-0530';
+  const BUILD = '20270101-0600';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -11,6 +11,12 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const num = (n) => nf.format(Number(n || 0));
   const money = (cents) => '₹' + nf.format(Math.round(Number(cents || 0) / 100));
+  const CUR_SYM = { USD: '$', INR: '₹', EUR: '€', GBP: '£', AUD: 'A$', CAD: 'C$', SGD: 'S$', AED: 'AED ',
+    SAR: 'SAR ', JPY: '¥', PKR: '₨', BDT: '৳', LKR: 'Rs ', NPR: 'रु' };
+  function moneyIn(cents, cur) {
+    const c = String(cur || 'USD').toUpperCase();
+    return (CUR_SYM[c] || c + ' ') + nf.format(Math.round(Number(cents || 0) / 100));
+  }
 
   async function api(path, opts) {
     const res = await fetch(API_BASE + path, Object.assign({ credentials: 'include' }, opts || {}, {
@@ -419,12 +425,12 @@
           irow('Comments', num(ins.comments)) +
           irow('Shares', num(ins.shares)) +
           irow('Subscribers', '+' + num(ins.subscribers_gained) + ' / -' + num(ins.subscribers_lost)) +
-          irow('Revenue', money(ins.revenue_cents))
+          irow('Revenue', moneyIn(ins.revenue_cents, ch.currency))
         : irow('Reach', num(ins.reach)) +
           irow('Profile views', num(ins.profile_views)) +
           irow('Engagements', num(ins.engagements)) +
           irow('Watch time', num(Math.round(Number(ins.watch_time_seconds || 0) / 3600)) + ' hrs') +
-          irow('Revenue', money(ins.revenue_cents))) +
+          irow('Revenue', moneyIn(ins.revenue_cents, ch.currency))) +
       '</div></section></div>' +
       (Object.keys(bd).length ? '<section class="panel"><div class="panel-head"><div><h2>Where views come from</h2><p>Last 30 days</p></div></div>' +
         ['traffic_source', 'search_term', 'external_site', 'playback_location', 'age_gender', 'country', 'device_os', 'device', 'subscriber_status'].filter(function (k) { return bd[k] && bd[k].length; })
@@ -526,7 +532,7 @@
       kpiCard('Views · last 30 days', num(d.kpi.views30d)) +
       kpiCard('Watch time · last 30 days', num(Math.round(d.kpi.watchTimeSeconds / 3600)) + ' hrs') +
       kpiCard('Avg view duration', d.kpi.avgViewDurationSeconds ? Math.floor(d.kpi.avgViewDurationSeconds / 60) + ':' + String(d.kpi.avgViewDurationSeconds % 60).padStart(2, '0') : '—') +
-      kpiCard('Revenue · last 30 days', money(d.kpi.revenueCents)) +
+      kpiCard('Revenue · last 30 days', moneyIn(d.kpi.revenueCents, d.kpi.currency)) +
       '</div>' +
       '<div class="kpis">' +
       kpiCard('Impressions · last 30 days', num(d.kpi.impressions)) +

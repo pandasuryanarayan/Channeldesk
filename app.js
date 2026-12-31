@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270101-1300';
+  const BUILD = '20270101-1330';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -215,21 +215,35 @@
   const pages = {};
 
   pages.overview = async function () {
-    const d = await api('/api/overview');
+    const sel = new URLSearchParams(location.search).get('channel') || '';
+    const [d, chs] = await Promise.all([
+      api('/api/overview' + (sel ? '?channel=' + encodeURIComponent(sel) : '')),
+      api('/api/channels')
+    ]);
     const c = $('#content');
-    c.innerHTML =
+    const picked = chs.channels.filter(function (x) { return String(x.id) === sel; })[0];
+    const picker = chs.channels.length > 1
+      ? '<div class="filters"><label class="chpick">Channel: <select id="ov-ch">' +
+        '<option value="">All channels</option>' +
+        chs.channels.map(function (x) {
+          return '<option value="' + x.id + '"' + (String(x.id) === sel ? ' selected' : '') + '>' +
+            esc(x.name) + (x.platform && x.platform !== 'youtube' ? ' (' + x.platform + ')' : '') + '</option>';
+        }).join('') + '</select></label></div>'
+      : '';
+    const scope = picked ? picked.name : 'All channels';
+    c.innerHTML = picker +
       '<div class="kpis">' +
       kpiCard('Uploads this month', num(d.kpi.uploadsMonth)) +
       kpiCard('Scheduled · next 14 days', num(d.kpi.scheduled14d)) +
       kpiCard('Views · last 30 days', num(d.kpi.views30d)) +
       kpiCard('Total audience', shortNum(d.kpi.audience)) +
       '</div>' +
-      '<section class="panel"><div class="panel-head"><div><h2>Views by week</h2><p>All channels · last 8 weeks</p></div></div>' +
+      '<section class="panel"><div class="panel-head"><div><h2>Views by week</h2><p>' + esc(scope) + ' · last 8 weeks</p></div></div>' +
       '<div class="bars">' + barsHTML(d.weekly) + '</div><div class="blabels">' + labelsHTML(d.weekly) + '</div></section>' +
       '<div class="grid2">' +
       '<section class="panel"><div class="panel-head"><div><h2>Upcoming</h2><p>Next 7 days · scheduled</p></div><a class="link" href="/calendar.html">Open calendar →</a></div>' +
       '<div id="up-list"></div></section>' +
-      '<section class="panel"><div class="panel-head"><div><h2>Recent uploads</h2><p>Latest 5 across all channels</p></div><a class="link" href="/uploads.html">All uploads →</a></div>' +
+      '<section class="panel"><div class="panel-head"><div><h2>Recent uploads</h2><p>Latest 5 · ' + esc(scope) + '</p></div><a class="link" href="/uploads.html">All uploads →</a></div>' +
       '<div class="thead t3"><span>Video</span><span>Channel</span><span style="text-align:right">Views</span></div><div id="recent-list"></div></section></div>';
 
     $('#up-list').innerHTML = d.upcoming.length ? d.upcoming.map((u) =>
@@ -244,6 +258,11 @@
       '<div class="c-ch"><span class="ch">' + dot(u.platform) + esc(u.channel || '—') + '</span></div>' +
       '<div class="c-views">' + num(u.views) + '</div></div>').join('')
       : '<p class="note-line">No uploads yet.</p>';
+
+    const ovCh = document.getElementById('ov-ch');
+    if (ovCh) ovCh.onchange = function () {
+      location.href = '/' + (this.value ? '?channel=' + encodeURIComponent(this.value) : '');
+    };
   };
 
   pages.uploads = async function () {
@@ -629,7 +648,7 @@
       kpiCard('Comments · shares', num(d.kpi.comments) + ' · ' + num(d.kpi.shares)) +
       '</div>' +
       '<div class="grid2">' +
-      '<section class="panel"><div class="panel-head"><div><h2>Views by week</h2><p>All channels · last 8 weeks</p></div></div>' +
+      '<section class="panel"><div class="panel-head"><div><h2>Views by week</h2><p>' + esc(scope) + ' · last 8 weeks</p></div></div>' +
       '<div class="bars">' + barsHTML(d.weekly) + '</div><div class="blabels">' + labelsHTML(d.weekly) + '</div></section>' +
       '<section class="panel"><div class="panel-head"><div><h2>Uploads by channel</h2><p>This month</p></div></div>' +
       (d.byChannel.length ? d.byChannel.map((x) =>

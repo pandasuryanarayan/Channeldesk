@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270102-0500';
+  const BUILD = '20270102-0600';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -40,6 +40,32 @@
     const d = new Date(iso);
     return d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
   }
+  // ---- last-synced indicator (top bar, every page)
+  let syncedAt = null;
+  function agoText(d) {
+    const sec = Math.max(0, Math.round((Date.now() - d.getTime()) / 1000));
+    if (sec < 60) return sec + 's ago';
+    const min = Math.round(sec / 60);
+    if (min < 60) return min + ' min ago';
+    const hr = Math.round(min / 60);
+    if (hr < 24) return hr + ' h ago';
+    return fmtDate(d) + ', ' + fmtTime(d);
+  }
+  function renderSynced() {
+    const el = document.getElementById('synced');
+    if (!el) return;
+    if (!syncedAt) { el.textContent = ''; el.classList.add('off'); return; }
+    el.classList.remove('off');
+    el.textContent = 'Synced ' + agoText(syncedAt);
+    el.title = 'Last synced ' + fmtDate(syncedAt) + ', ' + fmtTime(syncedAt);
+  }
+  function setSynced(v) {
+    const d = v ? new Date(v) : null;
+    syncedAt = d && !isNaN(d.getTime()) ? d : null;
+    renderSynced();
+  }
+  setInterval(renderSynced, 30000);
+
   function fmtDateTime(iso) {
     if (!iso) return '—';
     return fmtDate(iso) + ' ' + new Date(iso).getFullYear() + ', ' + fmtTime(iso);
@@ -110,6 +136,7 @@
     top.innerHTML =
       '<button class="iconbtn m-menu" aria-label="Menu">' + ICON.menu + '</button>' +
       '<h1>' + esc(title) + '</h1><span class="grow"></span>' +
+      '<span class="synced off" id="synced"></span>' +
       '<div class="search">' + ICON.search + '<span>Search uploads</span></div>' +
       '<button class="iconbtn" aria-label="Notifications">' + ICON.bell + '</button>' +
       '<a class="btn btn-primary" href="/log-upload.html">' + ICON.plus + '<span>Schedule upload</span></a>';
@@ -138,6 +165,13 @@
         : 'Schedule an upload to plan one';
       $('#user-channels').textContent = d.kpi.channels + ' channel' + (d.kpi.channels === 1 ? '' : 's');
     }).catch(function () { /* shell still renders */ });
+
+    // "Synced 3 min ago" — the most recent last_synced_at across the channels
+    api('/api/channels').then(function (c) {
+      const times = (c.channels || []).map(function (x) { return x.last_synced_at ? new Date(x.last_synced_at).getTime() : 0; })
+        .filter(function (t) { return t > 0; });
+      if (times.length) setSynced(new Date(Math.max.apply(null, times)));
+    }).catch(function () { /* the note just stays hidden */ });
   }
 
   // ---------------------------------------------------------------- helpers
@@ -469,6 +503,7 @@
     if (!id) { location.href = '/channels.html'; return; }
     const d = await api('/api/channels/' + encodeURIComponent(id));
     const ch = d.channel;
+    setSynced(ch.last_synced_at);
     const c = $('#content');
     document.title = 'ChannelDesk — ' + ch.name;
     const h1 = document.querySelector('#topbar h1'); if (h1) h1.textContent = ch.name;
@@ -578,8 +613,8 @@
           if (j.status === 'done') { clearInterval(timer); location.reload(); return; }
           if (j.status === 'failed') { clearInterval(timer); btn.disabled = false; btn.textContent = 'Sync now'; alert('Sync failed: ' + (j.error || 'unknown error')); return; }
         } catch (e) { /* keep polling */ }
-        if (tries >= 90) { clearInterval(timer); btn.disabled = false; btn.textContent = 'Sync now'; alert('Still syncing — refresh the page in a moment.'); }
-      }, 2000);
+        if (tries >= 180) { clearInterval(timer); btn.disabled = false; btn.textContent = 'Sync now'; alert('Still syncing — refresh the page in a moment.'); }
+      }, 1000);
     };
     $('#disconnect').onclick = async function () {
       if (!confirm('Disconnect ' + ch.name + '? Its synced uploads and analytics will be removed from ChannelDesk.')) return;
@@ -744,9 +779,9 @@
                 const j = await api('/api/jobs/' + jid);
                 if (j.status === 'done' || j.status === 'failed') done++;
               }
-              if (done >= jobIds.length || tries >= 30) { clearInterval(timer); location.reload(); }
-            } catch (e) { if (tries >= 30) { clearInterval(timer); location.reload(); } }
-          }, 2500);
+              if (done >= jobIds.length || tries >= 60) { clearInterval(timer); location.reload(); }
+            } catch (e) { if (tries >= 60) { clearInterval(timer); location.reload(); } }
+          }, 1000);
         } catch (e) {
           alert(e.message);
           if (!lockIfRecent()) { rb.disabled = false; rb.textContent = 'Refresh'; }

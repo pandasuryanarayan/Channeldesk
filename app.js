@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270102-0730';
+  const BUILD = '20270102-0800';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -148,9 +148,58 @@
       '<button class="iconbtn m-menu" aria-label="Menu">' + ICON.menu + '</button>' +
       '<h1>' + esc(title) + '</h1><span class="grow"></span>' +
       '<span class="synced off" id="synced"></span>' +
-      '<div class="search">' + ICON.search + '<span>Search uploads</span></div>' +
+      '<div class="searchwrap"><div class="search">' + ICON.search +
+        '<input id="gsearch" type="search" placeholder="Search uploads" autocomplete="off" spellcheck="false" aria-label="Search uploads">' +
+        '</div><div class="searchpop off" id="gsearch-pop"></div></div>' +
       '<button class="iconbtn" aria-label="Notifications">' + ICON.bell + '</button>' +
       '<a class="btn btn-primary" href="/log-upload.html">' + ICON.plus + '<span>Schedule upload</span></a>';
+
+    // global upload search: type -> instant results (server-side index), Enter -> the uploads page
+    (function wireGlobalSearch() {
+      const inp = document.getElementById('gsearch');
+      const pop = document.getElementById('gsearch-pop');
+      if (!inp || !pop) return;
+      let timer = null, seq = 0;
+      function close() { pop.classList.add('off'); pop.innerHTML = ''; }
+      function openResults(d) {
+        const list = d.uploads || [];
+        if (!inp.value.trim()) { close(); return; }
+        pop.innerHTML = list.length
+          ? list.slice(0, 8).map(function (u) {
+              return '<a class="sp-row" href="/video.html?id=' + u.id + '">' +
+                '<span class="sp-dot ' + (u.platform || '') + '"></span>' +
+                '<span class="sp-txt"><b>' + esc(u.title || 'Untitled') + '</b>' +
+                '<span>' + esc((u.channel || '') + (u.publish_at ? ' · ' + fmtDate(u.publish_at) : '')) + '</span></span>' +
+                '<span class="sp-v">' + (u.status === 'published' ? num(u.views) : '—') + '</span></a>';
+            }).join('') +
+            (d.total > 8 ? '<a class="sp-all" href="/uploads.html?q=' + encodeURIComponent(inp.value.trim()) + '">All ' + d.total + ' results →</a>' : '')
+          : '<div class="sp-empty">No uploads match "' + esc(inp.value.trim()) + '"</div>';
+        pop.classList.remove('off');
+      }
+      inp.addEventListener('input', function () {
+        const q = inp.value.trim();
+        clearTimeout(timer);
+        if (!q) { close(); return; }
+        timer = setTimeout(async function () {
+          const my = ++seq;
+          try {
+            const d = await api('/api/search?q=' + encodeURIComponent(q));
+            if (my === seq) openResults(d);
+          } catch (e) { close(); }
+        }, 140);
+      });
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          const q = inp.value.trim();
+          if (q) location.href = '/uploads.html?q=' + encodeURIComponent(q);
+        }
+        if (e.key === 'Escape') { inp.value = ''; close(); inp.blur(); }
+      });
+      document.addEventListener('click', function (e) {
+        if (!e.target.closest('.searchwrap')) close();
+      });
+      inp.addEventListener('focus', function () { if (inp.value.trim()) inp.dispatchEvent(new Event('input')); });
+    })();
 
     // mobile bottom tab bar (the sidebar is hidden under 900px)
     let tab = document.getElementById('tabbar');
@@ -318,7 +367,7 @@
   };
 
   pages.uploads = async function () {
-    const state = { platform: '', status: '', channel: '' };
+    const state = { platform: '', status: '', channel: '', q: new URLSearchParams(location.search).get('q') || '' };
     const c = $('#content');
     const chs = await api('/api/channels');
     const chPick = chs.channels.length > 1
@@ -330,6 +379,8 @@
       : '';
     c.innerHTML =
       '<div class="filters">' +
+      '<div class="searchwrap"><div class="search usearch">' + ICON.search +
+        '<input id="usearch" type="search" placeholder="Search uploads" autocomplete="off" spellcheck="false" value="' + esc(state.q) + '" aria-label="Search uploads"></div></div>' +
       '<div class="seg" id="seg-platform"><button class="on" data-v="">All</button><button data-v="youtube">YouTube</button><button data-v="instagram">Instagram</button><button data-v="facebook">Facebook</button></div>' +
       '<div class="seg" id="seg-status"><button class="on" data-v="">Any status</button><button data-v="published">Published</button><button data-v="scheduled">Scheduled</button><button data-v="draft">Draft</button></div>' +
       chPick +
@@ -342,6 +393,7 @@
       if (state.platform) q.set('platform', state.platform);
       if (state.status) q.set('status', state.status);
       if (state.channel) q.set('channel', state.channel);
+      if (state.q) q.set('q', state.q);
       const d = await api('/api/uploads?' + q.toString());
       $('#count').textContent = d.uploads.length + ' upload' + (d.uploads.length === 1 ? '' : 's');
       $('#rows').innerHTML = d.uploads.length ? d.uploads.map((u) =>
@@ -368,6 +420,21 @@
     });
     const upCh = document.getElementById('ch-sel');
     if (upCh) upCh.onchange = function () { state.channel = this.value; load(); };
+
+    const us = document.getElementById('usearch');
+    if (us) {
+      let t = null;
+      us.addEventListener('input', function () {
+        clearTimeout(t);
+        t = setTimeout(function () {
+          state.q = us.value.trim();
+          const u = new URL(location.href);
+          if (state.q) u.searchParams.set('q', state.q); else u.searchParams.delete('q');
+          history.replaceState(null, '', u.toString());
+          load();
+        }, 160);
+      });
+    }
     await load();
   };
 

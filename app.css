@@ -63,6 +63,35 @@ h1,h2,h3{letter-spacing:-.01em}
 .search{display:flex;align-items:center;gap:7px;height:34px;padding:0 11px;border:1px solid var(--line);
   border-radius:9px;color:var(--faint);font-size:12.5px;width:214px;background:var(--paper)}
 .search svg{width:15px;height:15px}
+/* ---------- global search ---------- */
+.searchwrap{position:relative}
+.search input{flex:1 1 auto;min-width:0;border:0;outline:0;background:transparent;font:inherit;
+  font-size:12.5px;color:var(--ink);-webkit-appearance:none}
+.search input::placeholder{color:var(--faint)}
+.search input::-webkit-search-cancel-button{display:none}
+.search:focus-within{border-color:var(--accent)}
+.search.usearch{display:flex;width:230px}
+.searchpop{position:absolute;top:40px;right:0;width:390px;max-width:calc(100vw - 28px);background:var(--panel);
+  border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 36px rgba(16,24,40,.14);padding:6px;z-index:30}
+.searchpop.off{display:none}
+.sp-row{display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:9px;text-decoration:none;color:inherit}
+.sp-row:hover{background:var(--paper)}
+.sp-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
+.sp-dot.instagram{background:#C837AB}
+.sp-dot.facebook{background:#1877F2}
+.sp-dot.youtube{background:#E5484D}
+.sp-txt{display:flex;flex-direction:column;min-width:0;flex:1 1 auto}
+.sp-txt b{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-txt span{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-v{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sp-all{display:block;padding:8px 9px;font-size:11.5px;color:var(--accent);text-decoration:none;
+  border-top:1px solid var(--line);margin-top:4px}
+.sp-empty{padding:10px 9px;font-size:12px;color:var(--muted)}
+@media (max-width:760px){
+  .searchwrap{position:static}
+  .searchpop{top:58px;left:12px;right:12px;width:auto}
+  .search.usearch{display:flex;width:100%}
+}
 .btn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:9px;
   background:var(--accent);color:#fff;font-size:12.5px;font-weight:600;white-space:nowrap}
 .btn svg{width:15px;height:15px}

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270102-1300';
+  const BUILD = '20270102-1400';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -454,7 +454,8 @@
       platform: '', status: '',
       channel: us0.get('channel') || '',
       from: us0.get('from') || '', to: us0.get('to') || '',
-      q: us0.get('q') || ''
+      q: us0.get('q') || '',
+      items: [], total: 0, loading: false
     };
     const c = $('#content');
     const chs = await api('/api/channels');
@@ -475,42 +476,87 @@
       '<button class="f-reset" id="up-reset-dates" type="button"' + ((state.from || state.to) ? '' : ' disabled') + '>Reset dates</button>' +
       '<span class="count" id="count"></span></div>' +
       '<section class="panel tblpanel"><div class="thead t4"><span>Video</span><span>Channel</span><span style="text-align:right">Views</span><span style="text-align:right">Status</span></div>' +
-      '<div id="rows"></div></section>';
+      '<div id="rows"></div><div class="morewrap" id="morewrap"></div></section>';
 
-    async function load() {
-      const q = new URLSearchParams();
-      if (state.platform) q.set('platform', state.platform);
-      if (state.status) q.set('status', state.status);
-      if (state.channel) q.set('channel', state.channel);
-      if (state.q) q.set('q', state.q);
-      if (state.from) q.set('from', state.from);
-      if (state.to) q.set('to', state.to);
-      const d = await api('/api/uploads?' + q.toString());
-      $('#count').textContent = d.uploads.length + ' upload' + (d.uploads.length === 1 ? '' : 's');
-      $('#rows').innerHTML = d.uploads.length ? d.uploads.map((u) =>
-        '<div class="trow t4"><div class="c-title">' + thumbHTML(u) + '<div class="ctxt"><a class="tlink" href="/video.html?id=' + u.id + '"><b>' + esc(u.title) + '</b></a><span>' +
+    function rowHTML(u) {
+      return '<div class="trow t4"><div class="c-title">' + thumbHTML(u) + '<div class="ctxt"><a class="tlink" href="/video.html?id=' + u.id + '"><b>' + esc(u.title) + '</b></a><span>' +
         (u.format ? u.format[0].toUpperCase() + u.format.slice(1) : 'Video') +
         (u.duration_seconds ? ' · ' + fmtDur(u.duration_seconds) : '') +
         ' · ' + whenText(u) +
         (u.likes || u.comments ? ' · ' + plural(u.likes, 'like', 'likes') + ' · ' + plural(u.comments, 'comment', 'comments') : '') + '</span></div></div>' +
         '<div class="c-ch"><span class="ch">' + dot(u.platform) + esc(u.channel || '—') + '</span></div>' +
         '<div class="c-views">' + (u.status === 'published' ? num(u.views) : '—') + '</div>' +
-        '<div class="c-status">' + statusPill(u.status) + '</div></div>').join('')
-        : '<p class="note-line" style="padding:14px 2px">No uploads match. <a class="link" href="/log-upload.html">Schedule an upload →</a></p>';
+        '<div class="c-status">' + statusPill(u.status) + '</div></div>';
+    }
+
+    function render() {
+      const rows = state.items;
+      if (!rows.length) {
+        $('#count').textContent = '0 uploads';
+        $('#rows').innerHTML = '<p class="note-line" style="padding:14px 2px">No uploads match. <a class="link" href="/log-upload.html">Schedule an upload →</a></p>';
+        $('#morewrap').innerHTML = '';
+        return;
+      }
+      // group the loaded uploads by channel, alphabetically by channel name
+      const groups = [], byKey = new Map();
+      rows.forEach(function (u) {
+        const k = String(u.channel_id || 'none');
+        let g = byKey.get(k);
+        if (!g) { g = { name: u.channel || 'Unknown channel', platform: u.platform, items: [] }; byKey.set(k, g); groups.push(g); }
+        g.items.push(u);
+      });
+      groups.sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+      $('#rows').innerHTML = groups.map(function (g) {
+        return '<div class="chgroup">' +
+          '<div class="chgroup-head">' + dot(g.platform) + '<b>' + esc(g.name) + '</b>' +
+          '<span>' + g.items.length + ' shown</span></div>' +
+          g.items.map(rowHTML).join('') + '</div>';
+      }).join('');
+      $('#count').textContent = 'Showing ' + rows.length + ' of ' + state.total + ' upload' + (state.total === 1 ? '' : 's');
+      const left = state.total - rows.length;
+      $('#morewrap').innerHTML = left > 0
+        ? '<button class="btn btn-ghost btn-line" id="up-more">Load ' + Math.min(5, left) + ' more<span> · ' + left + ' left</span></button>'
+        : '';
+      const more = document.getElementById('up-more');
+      if (more) more.onclick = function () { load(false); };
+    }
+
+    async function load(reset) {
+      if (state.loading) return;
+      state.loading = true;
+      try {
+        if (reset) { state.items = []; state.total = 0; }
+        const q = new URLSearchParams();
+        if (state.platform) q.set('platform', state.platform);
+        if (state.status) q.set('status', state.status);
+        if (state.channel) q.set('channel', state.channel);
+        if (state.q) q.set('q', state.q);
+        if (state.from) q.set('from', state.from);
+        if (state.to) q.set('to', state.to);
+        q.set('limit', state.items.length ? 5 : 10);   // first 10, then 5 at a time
+        q.set('offset', state.items.length);
+        const d = await api('/api/uploads?' + q.toString());
+        state.items = state.items.concat(d.uploads || []);
+        state.total = Number(d.total || state.items.length);
+        render();
+      } catch (e) {
+        $('#rows').innerHTML = '<p class="note-line" style="padding:14px 2px">Could not load uploads: ' + esc(e.message) + '</p>';
+      }
+      state.loading = false;
     }
 
     $('#seg-platform').addEventListener('click', function (e) {
       const b = e.target.closest('button'); if (!b) return;
       $$('#seg-platform button').forEach((x) => x.classList.toggle('on', x === b));
-      state.platform = b.dataset.v; load();
+      state.platform = b.dataset.v; load(true);
     });
     $('#seg-status').addEventListener('click', function (e) {
       const b = e.target.closest('button'); if (!b) return;
       $$('#seg-status button').forEach((x) => x.classList.toggle('on', x === b));
-      state.status = b.dataset.v; load();
+      state.status = b.dataset.v; load(true);
     });
     const upCh = document.getElementById('ch-sel');
-    if (upCh) upCh.onchange = function () { state.channel = this.value; syncUrl(); load(); };
+    if (upCh) upCh.onchange = function () { state.channel = this.value; syncUrl(); load(true); };
 
     const upFrom = document.getElementById('up-from');
     const upTo = document.getElementById('up-to');
@@ -522,16 +568,16 @@
     }
     const upReset = document.getElementById('up-reset-dates');
     function syncResetBtn() { if (upReset) upReset.disabled = !(state.from || state.to); }
-    if (upFrom) upFrom.onchange = function () { state.from = this.value; syncUrl(); syncResetBtn(); load(); };
-    if (upTo) upTo.onchange = function () { state.to = this.value; syncUrl(); syncResetBtn(); load(); };
+    if (upFrom) upFrom.onchange = function () { state.from = this.value; syncUrl(); syncResetBtn(); load(true); };
+    if (upTo) upTo.onchange = function () { state.to = this.value; syncUrl(); syncResetBtn(); load(true); };
     if (upReset) upReset.onclick = function () {
       state.from = ''; state.to = '';
       if (upFrom) upFrom.value = '';
       if (upTo) upTo.value = '';
-      syncUrl(); syncResetBtn(); load();
+      syncUrl(); syncResetBtn(); load(true);
     };
 
-    await load();
+    await load(true);
   };
 
   pages.calendar = async function () {

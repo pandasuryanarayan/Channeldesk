@@ -112,6 +112,13 @@ h1,h2,h3{letter-spacing:-.01em}
 .f-reset:hover{text-decoration:underline}
 .f-reset[disabled]{color:var(--faint);cursor:default;text-decoration:none}
 .filters .sp-date{height:30px}
+/* uploads grouped by channel */
+.chgroup + .chgroup{border-top:1px solid var(--line);margin-top:6px}
+.chgroup-head{display:flex;align-items:center;gap:7px;padding:12px 2px 6px;font-size:12px;color:var(--muted)}
+.chgroup-head b{font-size:12.5px;font-weight:600;color:var(--ink)}
+.chgroup-head span{margin-left:auto;font-size:11px;color:var(--faint)}
+.morewrap{display:flex;justify-content:center;padding:14px 0 4px}
+.morewrap:empty{display:none}
 @media (max-width:760px){
   /* the topbar search is an icon on mobile; tapping it expands into a full-width bar */
   .searchwrap{position:absolute;left:10px;right:10px;top:8px;height:40px;z-index:45;opacity:0;

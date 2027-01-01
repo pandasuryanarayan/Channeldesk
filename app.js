@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270102-1600';
+  const BUILD = '20270102-1700';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -107,7 +107,8 @@
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.6 4.6"/></svg>',
     arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 16.5 16.5 7.5M9.5 7.5h7v7"/></svg>',
     dots: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5.5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="18.5" r="1.3"/></svg>',
-    logout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5h3.2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-3.2"/><path d="M10 8.2 13.8 12 10 15.8"/><path d="M13.8 12H4.5"/></svg>'
+    logout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5h3.2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-3.2"/><path d="M10 8.2 13.8 12 10 15.8"/><path d="M13.8 12H4.5"/></svg>',
+    chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></svg>'
   };
 
   const NAV = [
@@ -455,7 +456,8 @@
       channel: us0.get('channel') || '',
       from: us0.get('from') || '', to: us0.get('to') || '',
       q: us0.get('q') || '',
-      items: [], total: 0, channelTotals: {}, loading: false
+      items: [], total: 0, channelTotals: {}, loading: false,
+      collapsed: new Set()          // channel ids the user has folded away
     };
     const c = $('#content');
     const chs = await api('/api/channels');
@@ -509,18 +511,30 @@
       $('#rows').innerHTML = groups.map(function (g) {
         const total = Number(state.channelTotals[g.id] || g.items.length);
         const left = total - g.items.length;
-        return '<div class="chgroup">' +
-          '<div class="chgroup-head">' + dot(g.platform) + '<b>' + esc(chLabel({ name: g.name, platform: g.platform })) + '</b>' +
-          '<span>' + g.items.length + ' of ' + total + ' shown</span></div>' +
-          g.items.map(rowHTML).join('') +
-          (left > 0
-            ? '<div class="morewrap"><button class="btn btn-ghost btn-line up-more" data-ch="' + esc(g.id) + '">Load ' +
-              Math.min(5, left) + ' more<span> · ' + left + ' left</span></button></div>'
-            : '') +
+        const closed = state.collapsed.has(g.id);
+        return '<div class="chgroup' + (closed ? ' collapsed' : '') + '">' +
+          '<button class="chgroup-head" type="button" data-ch="' + esc(g.id) + '" aria-expanded="' + (!closed) + '">' +
+            dot(g.platform) + '<b>' + esc(chLabel({ name: g.name, platform: g.platform })) + '</b>' +
+            '<span>' + g.items.length + ' of ' + total + ' shown</span>' +
+            '<i class="chgroup-chev" aria-hidden="true">' + ICON.chevron + '</i>' +
+          '</button>' +
+          (closed ? '' :
+            g.items.map(rowHTML).join('') +
+            (left > 0
+              ? '<div class="morewrap"><button class="btn btn-ghost btn-line up-more" data-ch="' + esc(g.id) + '">Load ' +
+                Math.min(5, left) + ' more<span> · ' + left + ' left</span></button></div>'
+              : '')) +
           '</div>';
       }).join('');
       $$('#rows .up-more').forEach(function (b) {
         b.onclick = function () { loadMore(b.dataset.ch); };
+      });
+      $$('#rows .chgroup-head').forEach(function (h) {
+        h.onclick = function () {
+          const id = h.dataset.ch;
+          if (state.collapsed.has(id)) state.collapsed.delete(id); else state.collapsed.add(id);
+          render();
+        };
       });
       $('#count').textContent = 'Showing ' + rows.length + ' of ' + state.total + ' upload' + (state.total === 1 ? '' : 's');
       $('#morewrap').innerHTML = '';

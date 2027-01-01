@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270102-1500';
+  const BUILD = '20270102-1600';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -510,7 +510,7 @@
         const total = Number(state.channelTotals[g.id] || g.items.length);
         const left = total - g.items.length;
         return '<div class="chgroup">' +
-          '<div class="chgroup-head">' + dot(g.platform) + '<b>' + esc(g.name) + '</b>' +
+          '<div class="chgroup-head">' + dot(g.platform) + '<b>' + esc(chLabel({ name: g.name, platform: g.platform })) + '</b>' +
           '<span>' + g.items.length + ' of ' + total + ' shown</span></div>' +
           g.items.map(rowHTML).join('') +
           (left > 0

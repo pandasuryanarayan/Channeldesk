@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270102-0600';
+  const BUILD = '20270102-0730';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -40,6 +40,17 @@
     const d = new Date(iso);
     return d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
   }
+  // Channel label used in pickers/chips: the same page can exist on Facebook and
+  // Instagram under one name, so the platform goes in brackets.
+  const PLATFORM_LABEL = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook' };
+  function chLabel(x) {
+    if (!x) return '';
+    // YouTube is the default and its name is unique — only Facebook / Instagram
+    // share names, so only those carry the bracket.
+    if (!x.platform || x.platform === 'youtube') return x.name;
+    return x.name + ' (' + (PLATFORM_LABEL[x.platform] || x.platform) + ')';
+  }
+
   // ---- last-synced indicator (top bar, every page)
   let syncedAt = null;
   function agoText(d) {
@@ -268,7 +279,7 @@
         '<option value="">All channels</option>' +
         chs.channels.map(function (x) {
           return '<option value="' + x.id + '"' + (String(x.id) === sel ? ' selected' : '') + '>' +
-            esc(x.name) + (x.platform && x.platform !== 'youtube' ? ' (' + x.platform + ')' : '') + '</option>';
+            esc(chLabel(x)) + '</option>';
         }).join('') + '</select></label></div>'
       : '';
     const scope = picked ? picked.name : 'All channels';
@@ -314,8 +325,7 @@
       ? '<label class="chpick">Channel: <select id="ch-sel">' +
         '<option value="">All channels</option>' +
         chs.channels.map(function (x) {
-          return '<option value="' + x.id + '">' + esc(x.name) +
-            (x.platform && x.platform !== 'youtube' ? ' (' + x.platform + ')' : '') + '</option>';
+          return '<option value="' + x.id + '">' + esc(chLabel(x)) + '</option>';
         }).join('') + '</select></label>'
       : '';
     c.innerHTML =
@@ -371,7 +381,7 @@
         '<option value="">All channels</option>' +
         chs.channels.map(function (x) {
           return '<option value="' + x.id + '"' + (String(x.id) === channel ? ' selected' : '') + '>' +
-            esc(x.name) + (x.platform && x.platform !== 'youtube' ? ' (' + x.platform + ')' : '') + '</option>';
+            esc(chLabel(x)) + '</option>';
         }).join('') + '</select></label></div>'
       : '';
     c.innerHTML = picker + '<div class="calwrap"><section class="panel" id="cal-panel"></section><aside class="panel calside" id="cal-side"></aside></div>';
@@ -697,7 +707,7 @@
     ]);
     const c = $('#content');
     const pickedCh = chs.channels.filter(function (x) { return String(x.id) === sel; })[0];
-    const scope = pickedCh ? pickedCh.name : 'All channels';
+    const scope = pickedCh ? chLabel(pickedCh) : 'All channels';
     const maxCh = Math.max.apply(null, d.byChannel.map((x) => Number(x.uploads)).concat([1]));
     const picker = '<div class="filters">' +
       (chs.channels.length > 1
@@ -705,7 +715,7 @@
           '<button class="chip' + (sel === '' ? ' on' : '') + '" data-ch="">All channels</button>' +
           chs.channels.map(function (x) {
             return '<button class="chip' + (String(x.id) === sel ? ' on' : '') + '" data-ch="' + x.id + '">' +
-              esc(x.name) + '</button>';
+              esc(chLabel(x)) + '</button>';
           }).join('') + '</div>'
         : '') +
       '<button class="btn btn-ghost btn-sm btn-line" id="refresh-btn" title="Fetch the latest numbers from YouTube">Refresh</button>' +

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270102-1200';
+  const BUILD = '20270102-1300';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -200,7 +200,10 @@
           '</select>' +
           '<label class="sp-datewrap">From <input type="date" id="sp-from" class="sp-date" value="' + esc(f.from) + '"></label>' +
           '<label class="sp-datewrap">To <input type="date" id="sp-to" class="sp-date" value="' + esc(f.to) + '"></label>' +
-          ((f.channel || f.from || f.to) ? '<button class="sp-clear" id="sp-clear" type="button">Clear</button>' : '') +
+          '<span class="sp-btns">' +
+            ((f.from || f.to) ? '<button class="sp-clear" id="sp-reset-dates" type="button">Reset dates</button>' : '') +
+            ((f.channel || f.from || f.to) ? '<button class="sp-clear" id="sp-clear" type="button">Clear all</button>' : '') +
+          '</span>' +
         '</div>';
       }
 
@@ -225,9 +228,11 @@
         const from = document.getElementById('sp-from');
         const to = document.getElementById('sp-to');
         const clear = document.getElementById('sp-clear');
+        const resetDates = document.getElementById('sp-reset-dates');
         if (ch) ch.onchange = function () { f.channel = this.value; run(); };
         if (from) from.onchange = function () { f.from = this.value; run(); };
         if (to) to.onchange = function () { f.to = this.value; run(); };
+        if (resetDates) resetDates.onclick = function () { f.from = ''; f.to = ''; run(); };
         if (clear) clear.onclick = function () { f.channel = ''; f.from = ''; f.to = ''; run(); };
       }
 
@@ -467,6 +472,7 @@
       chPick +
       '<label class="chpick">From <input type="date" id="up-from" class="sp-date" value="' + esc(state.from) + '"></label>' +
       '<label class="chpick">To <input type="date" id="up-to" class="sp-date" value="' + esc(state.to) + '"></label>' +
+      '<button class="f-reset" id="up-reset-dates" type="button"' + ((state.from || state.to) ? '' : ' disabled') + '>Reset dates</button>' +
       '<span class="count" id="count"></span></div>' +
       '<section class="panel tblpanel"><div class="thead t4"><span>Video</span><span>Channel</span><span style="text-align:right">Views</span><span style="text-align:right">Status</span></div>' +
       '<div id="rows"></div></section>';
@@ -514,8 +520,16 @@
       set('q', state.q); set('channel', state.channel); set('from', state.from); set('to', state.to);
       history.replaceState(null, '', u.toString());
     }
-    if (upFrom) upFrom.onchange = function () { state.from = this.value; syncUrl(); load(); };
-    if (upTo) upTo.onchange = function () { state.to = this.value; syncUrl(); load(); };
+    const upReset = document.getElementById('up-reset-dates');
+    function syncResetBtn() { if (upReset) upReset.disabled = !(state.from || state.to); }
+    if (upFrom) upFrom.onchange = function () { state.from = this.value; syncUrl(); syncResetBtn(); load(); };
+    if (upTo) upTo.onchange = function () { state.to = this.value; syncUrl(); syncResetBtn(); load(); };
+    if (upReset) upReset.onclick = function () {
+      state.from = ''; state.to = '';
+      if (upFrom) upFrom.value = '';
+      if (upTo) upTo.value = '';
+      syncUrl(); syncResetBtn(); load();
+    };
 
     await load();
   };

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270101-1830';
+  const BUILD = '20270101-2200';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -97,9 +97,9 @@
 
     side.innerHTML =
       '<a class="brand" href="' + esc(location.pathname + location.search) + '" title="Reload this page"><span class="mark"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7.6 17 12 9 16.4Z" fill="#fff"/><path d="M5.3 19h13.4"/></svg></span><span class="bname">ChannelDesk</span></a>' +
-      '<div><div class="navlabel">Planner</div><nav class="nav">' +
+      '<nav class="nav">' +
       NAV.map((n) => '<a class="' + (n[0] === page ? 'on' : '') + '" href="' + n[3] + '">' + ICON[n[2]] + '<span>' + n[1] + '</span></a>').join('') +
-      '</nav></div>' +
+      '</nav>' +
       '<div class="sidenote"><span class="k">Next up</span><b id="nextup-title">—</b><span class="m" id="nextup-meta">—</span></div>' +
       '<div class="sidefoot"><span class="avatar">' + esc((user && user.name ? user.name : 'U').slice(0, 2).toUpperCase()) + '</span>' +
       '<span class="who"><b>' + esc((user && user.name) || 'Signed in') + '</b><span id="user-channels">—</span></span>' +
@@ -111,7 +111,12 @@
       '<h1>' + esc(title) + '</h1><span class="grow"></span>' +
       '<div class="search">' + ICON.search + '<span>Search uploads</span></div>' +
       '<button class="iconbtn" aria-label="Notifications">' + ICON.bell + '</button>' +
-      '<a class="btn btn-primary" href="/log-upload.html">' + ICON.plus + ' Schedule upload</a>';
+      '<a class="btn btn-primary" href="/log-upload.html">' + ICON.plus + '<span>Schedule upload</span></a>';
+
+    // mobile bottom tab bar (the sidebar is hidden under 900px)
+    let tab = document.getElementById('tabbar');
+    if (!tab) { tab = document.createElement('nav'); tab.id = 'tabbar'; tab.className = 'tabbar'; document.body.appendChild(tab); }
+    tab.innerHTML = NAV.map((n) => '<a class="' + (n[0] === page ? 'on' : '') + '" href="' + n[3] + '">' + ICON[n[2]] + '<span>' + n[1] + '</span></a>').join('');
 
     // mobile menu: the hamburger opens the sidebar as a drawer over the page
     const mBtn = document.querySelector('.m-menu');
@@ -453,8 +458,8 @@
     if (!vals.length) return '';
     const max = Math.max.apply(null, vals.concat([1]));
     const pts = vals.map((v, i) => ((2 + i * (96 / Math.max(1, vals.length - 1))).toFixed(1)) + ',' + (30 - (v / max) * 26).toFixed(1)).join(' ');
-    return '<svg class="spark" viewBox="0 0 100 34" preserveAspectRatio="none"><polygon points="2,32 ' + pts + ' 98,32" fill="#E9F0FF"/>' +
-      '<polyline points="' + pts + '" fill="none" stroke="#0F62FE" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+    return '<svg class="spark" viewBox="0 0 100 34" preserveAspectRatio="none"><polygon points="2,32 ' + pts + ' 98,32" fill="#EFF4FF"/>' +
+      '<polyline points="' + pts + '" fill="none" stroke="#0A5CFF" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
   }
 
   pages.channel = async function () {
@@ -628,12 +633,12 @@
     const maxCh = Math.max.apply(null, d.byChannel.map((x) => Number(x.uploads)).concat([1]));
     const picker = '<div class="filters">' +
       (chs.channels.length > 1
-        ? '<label class="chpick">Channel: <select id="ch-sel">' +
-          '<option value="">All channels</option>' +
+        ? '<div class="chips" id="ch-chips">' +
+          '<button class="chip' + (sel === '' ? ' on' : '') + '" data-ch="">All channels</button>' +
           chs.channels.map(function (x) {
-            return '<option value="' + x.id + '"' + (String(x.id) === sel ? ' selected' : '') + '>' +
-              esc(x.name) + (x.platform && x.platform !== 'youtube' ? ' (' + x.platform + ')' : '') + '</option>';
-          }).join('') + '</select></label>'
+            return '<button class="chip' + (String(x.id) === sel ? ' on' : '') + '" data-ch="' + x.id + '">' +
+              esc(x.name) + '</button>';
+          }).join('') + '</div>'
         : '') +
       '<button class="btn btn-ghost btn-sm btn-line" id="refresh-btn" title="Fetch the latest numbers from YouTube">Refresh</button>' +
       '</div>';
@@ -667,10 +672,11 @@
         '<div class="c-views">' + num(u.views) + '</div></div>').join('') : '<p class="note-line">No data yet.</p>') +
       '</section>';
 
-    const chSel = document.getElementById('ch-sel');
-    if (chSel) chSel.onchange = function () {
-      location.href = '/analytics.html' + (this.value ? '?channel=' + encodeURIComponent(this.value) : '');
-    };
+    const chipBox = document.getElementById('ch-chips');
+    if (chipBox) chipBox.addEventListener('click', function (e) {
+      const b = e.target.closest('button'); if (!b) return;
+      location.href = '/analytics.html' + (b.dataset.ch ? '?channel=' + encodeURIComponent(b.dataset.ch) : '');
+    });
 
     // Refresh: manual sync of all channels, at most once every 5 minutes.
     const rb = document.getElementById('refresh-btn');

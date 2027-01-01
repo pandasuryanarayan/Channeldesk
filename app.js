@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270102-1100';
+  const BUILD = '20270102-1200';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -119,10 +119,12 @@
   ];
 
   // ---------------------------------------------------------------- shell
+  let meCache = null;   // /api/me is stable for the session — fetched once
+
   async function renderShell(page, title) {
     const side = $('#side');
     const top = $('#topbar');
-    const me = await api('/api/me');
+    const me = meCache || (meCache = await api('/api/me'));
     const user = me.user;
     if (!user) {
       // Not signed in: leave for the login page before drawing anything, so the
@@ -262,10 +264,14 @@
         inp.focus();
         if (inp.value.trim()) run();
       });
-      document.addEventListener('click', function (e) {
+      if (window.__cdSearchCleanup) { try { window.__cdSearchCleanup(); } catch (e) { /* ignore */ } }
+      function onDocClick(e) {
         if (e.target.closest('.searchwrap') || e.target.closest('#m-search')) return;
         close();
-      });
+      }
+      document.addEventListener('click', onDocClick);
+      window.__cdSearchCleanup = function () { document.removeEventListener('click', onDocClick); };
+      window.__cdCloseSearch = function () { document.body.classList.remove('search-open'); close(); };
       inp.addEventListener('focus', function () { if (inp.value.trim()) run(); });
     })();
 
@@ -281,7 +287,10 @@
       if (!back) { back = document.createElement('div'); back.className = 'mnav-back'; document.body.appendChild(back); }
       mBtn.addEventListener('click', function () { document.body.classList.toggle('menu-open'); });
       back.addEventListener('click', function () { document.body.classList.remove('menu-open'); });
-      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') document.body.classList.remove('menu-open'); });
+      if (!window.__cdEscWired) {
+        window.__cdEscWired = true;
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') document.body.classList.remove('menu-open'); });
+      }
     }
 
     // next-up card from the overview endpoint
@@ -756,7 +765,7 @@
       try { const r = await api('/api/channels/' + ch.id + '/sync', { method: 'POST' }); jobId = r.jobId; }
       catch (e) { alert(e.message); btn.disabled = false; btn.textContent = 'Sync now'; return; }
       let tries = 0;
-      const timer = setInterval(async function () {
+      const timer = pageInterval(async function () {
         tries++;
         try {
           const j = await api('/api/jobs/' + jobId);
@@ -921,7 +930,7 @@
           // one background job per channel — reload once they all finish
           const jobIds = (r0 && r0.jobs) || [];
           let tries = 0;
-          const timer = setInterval(async function () {
+          const timer = pageInterval(async function () {
             tries++;
             try {
               let done = 0;
@@ -968,7 +977,7 @@
     if (ok) {
       const note = document.getElementById('conn-note');
       let tries = 0;
-      const timer = setInterval(async function () {
+      const timer = pageInterval(async function () {
         tries++;
         try {
           const r = await api('/api/channels');
@@ -1105,12 +1114,79 @@
     if (document.visibilityState === 'visible') checkVersion();
   });
 
+  // ---------------------------------------------------------------- router
+  // Client-side navigation: the shell (sidebar, topbar, search) stays put and
+  // only #content is re-rendered. Every .html file still works on its own.
+  const PAGE_BY_PATH = {
+    '/': 'overview', '/index.html': 'overview',
+    '/uploads.html': 'uploads', '/calendar.html': 'calendar', '/channels.html': 'channels',
+    '/analytics.html': 'analytics', '/channel.html': 'channel', '/video.html': 'video',
+    '/connect.html': 'connect', '/log-upload.html': 'log-upload'
+  };
+  const PAGE_TITLES = {
+    overview: 'Overview', uploads: 'Uploads', calendar: 'Calendar', channels: 'Channels',
+    channel: 'Channel', video: 'Video', analytics: 'Analytics', connect: 'Connect channels',
+    'log-upload': 'Schedule upload'
+  };
+
+  // timers started by a page (sync polling, refresh polling) — cleared on navigation
+  let pageTimers = [];
+  function pageInterval(fn, ms) { const id = setInterval(fn, ms); pageTimers.push(id); return id; }
+  function clearPageTimers() { pageTimers.forEach(function (id) { clearInterval(id); }); pageTimers = []; }
+
+  function pageFromPath(pathname) { return PAGE_BY_PATH[pathname] || null; }
+
+  async function renderPage(page) {
+    clearPageTimers();
+    document.body.classList.remove('menu-open');
+    if (window.__cdCloseSearch) window.__cdCloseSearch();
+    try {
+      await renderShell(page, PAGE_TITLES[page] || 'ChannelDesk');
+      document.title = 'ChannelDesk — ' + (PAGE_TITLES[page] || 'ChannelDesk');
+      if (pages[page]) await pages[page]();
+    } catch (e) {
+      if (e && e.code === 'LOGIN') return;   // already heading to the login page
+      const c = document.getElementById('content');
+      if (c) c.innerHTML = '<section class="panel"><p class="note-line">Could not load: ' + esc(e.message) + '</p></section>';
+      console.error(e);
+    }
+  }
+
+  async function navigate(href) {
+    const u = new URL(href, location.origin);
+    const page = pageFromPath(u.pathname);
+    if (!page) { location.href = href; return; }
+    const next = u.pathname + u.search;
+    if (next !== location.pathname + location.search) history.pushState({ page: page }, '', next + u.hash);
+    await renderPage(page);
+    window.scrollTo(0, 0);
+  }
+
+  // Same-origin page links are handled in place; anything else (the API origin
+  // used by sign out and the OAuth connects, external links, new-tab clicks)
+  // stays a normal browser navigation.
+  document.addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
+    const raw = a.getAttribute('href') || '';
+    if (!raw || raw.charAt(0) === '#' || raw.indexOf('mailto:') === 0 || raw.indexOf('tel:') === 0) return;
+    const u = new URL(a.href, location.origin);
+    if (u.origin !== location.origin) return;
+    if (!pageFromPath(u.pathname)) return;
+    e.preventDefault();
+    navigate(u.pathname + u.search);
+  });
+
+  window.addEventListener('popstate', function () {
+    renderPage(pageFromPath(location.pathname) || 'overview');
+  });
+
   // ---------------------------------------------------------------- boot
   function hideBoot() { const b = document.getElementById('boot'); if (b) b.remove(); }
 
   async function boot() {
     const page = document.body.dataset.page;
-    const titles = { overview: 'Overview', uploads: 'Uploads', calendar: 'Calendar', channels: 'Channels', channel: 'Channel', video: 'Video', analytics: 'Analytics', connect: 'Connect channels', 'log-upload': 'Schedule upload' };
     if (page === 'login') return;
 
     // A cached older copy of this page is possible (Slate caches long): check
@@ -1118,20 +1194,7 @@
     // anything at all.
     if (await checkVersion(true)) return;
 
-    try {
-      await renderShell(page, titles[page] || 'ChannelDesk');
-    } catch (e) {
-      if (e && e.code === 'LOGIN') return; // already navigating to the login page
-      $('#content').innerHTML = '<section class="panel"><p class="note-line">Could not load: ' + esc(e.message) + '</p></section>';
-      console.error(e);
-      return;
-    }
-    try {
-      if (pages[page]) await pages[page]();
-    } catch (e) {
-      $('#content').innerHTML = '<section class="panel"><p class="note-line">Could not load: ' + esc(e.message) + '</p></section>';
-      console.error(e);
-    }
+    await renderPage(page);
     hideBoot();
   }
 

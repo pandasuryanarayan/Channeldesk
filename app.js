@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270102-1700';
+  const BUILD = '20270102-1800';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -145,13 +145,25 @@
       '<div class="sidenote"><span class="k">Next up</span><b id="nextup-title">—</b><span class="m" id="nextup-meta">—</span></div>' +
       '<div class="sidefoot">' +
         '<div class="acct">' +
-          '<span class="avatar">' + esc((user && user.name ? user.name : 'U').slice(0, 2).toUpperCase()) + '</span>' +
+          ((user && user.avatar)
+            ? '<img class="avatar avimg" src="' + esc(user.avatar) + '" alt="" referrerpolicy="no-referrer">'
+            : '<span class="avatar">' + esc((user && user.name ? user.name : 'U').slice(0, 2).toUpperCase()) + '</span>') +
           '<span class="who"><b title="' + esc((user && user.name) || 'Signed in') + '">' + esc((user && user.name) || 'Signed in') + '</b>' +
           '<span id="user-channels">—</span></span>' +
           '<a class="signout" id="signout" href="' + esc(API_BASE) + '/auth/logout" title="Sign out" aria-label="Sign out">' + ICON.logout + '</a>' +
         '</div>' +
         '<div class="sidebuild"><span>v0.2.0</span><i></i><span>build ' + BUILD + '</span></div>' +
       '</div>';
+
+    const avImg = side.querySelector('img.avatar');
+    if (avImg) {
+      avImg.onerror = function () {
+        const sp = document.createElement('span');
+        sp.className = 'avatar';
+        sp.textContent = (user && user.name ? user.name : 'U').slice(0, 2).toUpperCase();
+        avImg.replaceWith(sp);
+      };
+    }
 
     top.innerHTML =
       '<button class="iconbtn m-menu" aria-label="Menu">' + ICON.menu + '</button>' +

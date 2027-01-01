@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270102-0030';
+  const BUILD = '20270102-0130';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -475,6 +475,9 @@
     const ins = d.insights || {};
     const bd = d.breakdown || {};
     const chMeta = [ch.country,
+      ch.category ? ch.category : null,
+      ch.website ? ch.website.replace(/^https?:\/\//, '') : null,
+      ch.phone || null, ch.email || null,
       ch.channel_created_at ? 'Joined ' + fmtDate(ch.channel_created_at) : null,
       ch.total_views ? num(ch.total_views) + ' total views' : null,
       ch.video_count ? num(ch.video_count) + ' videos' : null,
@@ -519,8 +522,10 @@
           irow('Subscribers', '+' + num(ins.subscribers_gained) + ' / -' + num(ins.subscribers_lost)) +
           irow('Revenue', moneyIn(ins.revenue_cents, ch.currency))
         : irow('Views', num(ins.views)) +
+          irow('Video views', num(ins.video_views)) +
           irow('Profile views', num(ins.profile_views)) +
           irow('Engagements', num(ins.engagements)) +
+          irow('New follows', num(ins.new_follows)) +
           irow('Likes', num(ins.likes)) +
           irow('Comments', num(ins.comments)) +
           irow('Shares', num(ins.shares))) +
@@ -599,7 +604,11 @@
       '<div><b>' + (u.avg_view_percentage ? pct(u.avg_view_percentage) : '—') + '</b><span>avg view %</span></div>' +
       '<div><b>' + (u.duration_seconds ? fmtDur(u.duration_seconds) : '—') + '</b><span>length</span></div>' +
       '<div><b>' + (u.category ? esc(u.category) : '—') + '</b><span>category</span></div>' +
-      '</div></section>' +
+      '</div>' +
+      ((u.clicks || u.reactions) ? '<div class="chstats" style="margin-top:14px">' +
+        '<div><b>' + num(u.clicks) + '</b><span>clicks</span></div>' +
+        '<div style="grid-column:span 3"><b style="font-size:14px">' + (u.reactions ? esc(u.reactions) : '—') + '</b><span>reactions</span></div>' +
+        '</div>' : '') + '</section>' +
       ((d.daily || []).length ? '<section class="panel"><div class="panel-head"><div><h2>Views per day</h2><p>Last 30 days</p></div></div>' +
         '<div class="bars">' + barsHTML(d.daily.map(function (x) { return { views: x.views }; })) + '</div>' +
         '<div class="blabels">' + d.daily.map(function (x) { return '<span>' + (x.day ? fmtDate(x.day).replace(/ \d{4}$/, '') : '') + '</span>'; }).join('') + '</div></section>' : '') +

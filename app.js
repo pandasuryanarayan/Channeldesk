@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270102-0400';
+  const BUILD = '20270102-0430';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -564,9 +564,23 @@
       catch (e) { alert(e.message); }
     };
     $('#sync-btn').onclick = async function () {
-      this.disabled = true; this.textContent = 'Syncing…';
-      try { await api('/api/channels/' + ch.id + '/sync', { method: 'POST' }); location.reload(); }
-      catch (e) { alert(e.message); this.disabled = false; this.textContent = 'Sync now'; }
+      const btn = this;
+      btn.disabled = true; btn.textContent = 'Syncing…';
+      const before = ch.last_synced_at || null;
+      try {
+        await api('/api/channels/' + ch.id + '/sync', { method: 'POST' });
+      } catch (e) { alert(e.message); btn.disabled = false; btn.textContent = 'Sync now'; return; }
+      // the sync runs in the background — wait for last_synced_at to move, then reload
+      let tries = 0;
+      const timer = setInterval(async function () {
+        tries++;
+        try {
+          const r = await api('/api/channels/' + ch.id);
+          const now = (r.channel && r.channel.last_synced_at) || null;
+          if (now && now !== before) { clearInterval(timer); location.reload(); return; }
+        } catch (e) { /* keep polling */ }
+        if (tries >= 40) { clearInterval(timer); btn.disabled = false; btn.textContent = 'Sync now'; alert('Still syncing — refresh the page in a moment.'); }
+      }, 2500);
     };
     $('#disconnect').onclick = async function () {
       if (!confirm('Disconnect ' + ch.name + '? Its synced uploads and analytics will be removed from ChannelDesk.')) return;
@@ -720,7 +734,18 @@
         try {
           await api('/api/refresh', { method: 'POST' });
           mark();
-          location.reload();
+          // the refresh runs in the background — reload once the syncs land
+          let tries = 0;
+          const timer = setInterval(async function () {
+            tries++;
+            try {
+              const r = await api('/api/channels');
+              const fresh = (r.channels || []).some(function (c) {
+                return c.last_synced_at && (Date.now() - new Date(c.last_synced_at).getTime()) < 120000;
+              });
+              if (fresh || tries >= 20) { clearInterval(timer); location.reload(); }
+            } catch (e) { if (tries >= 20) { clearInterval(timer); location.reload(); } }
+          }, 2500);
         } catch (e) {
           alert(e.message);
           if (!lockIfRecent()) { rb.disabled = false; rb.textContent = 'Refresh'; }

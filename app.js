@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270102-0300';
+  const BUILD = '20270102-0400';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -180,7 +180,8 @@
   function irow(label, val) { return '<div class="irow"><span>' + label + '</span><b>' + val + '</b></div>'; }
   const BD_TITLES = { traffic_source: 'Traffic source', age_gender: 'Age & gender', country: 'Country', device: 'Device',
     playback_location: 'Playback location', subscriber_status: 'Subscribers', device_os: 'Device OS',
-    search_term: 'YouTube search terms', external_site: 'External sites' };
+    search_term: 'YouTube search terms', external_site: 'External sites',
+    ig_country: 'Followers by country', ig_city: 'Followers by city', ig_age: 'Followers by age', ig_gender: 'Followers by gender' };
   const BD_WORD = { SUBSCRIBED: 'Subscribed', UNSUBSCRIBED: 'Not subscribed', ANDROID: 'Android', IOS: 'iOS',
     WINDOWS: 'Windows', MACOS: 'macOS', LINUX: 'Linux', CHROMEOS: 'ChromeOS', OTHER: 'Other', WEB: 'Web',
     WATCH: 'Watch page', SHORTS: 'Shorts feed', EMBEDDED: 'Embedded player', CHANNEL: 'Channel page',
@@ -526,12 +527,14 @@
           irow('Profile views', num(ins.profile_views)) +
           irow('Engagements', num(ins.engagements)) +
           irow('New follows', num(ins.new_follows)) +
+          irow('Total interactions', num(ins.total_interactions)) +
           irow('Likes', num(ins.likes)) +
           irow('Comments', num(ins.comments)) +
-          irow('Shares', num(ins.shares))) +
+          irow('Shares', num(ins.shares)) +
+          irow('Saves', num(ins.saves))) +
       '</div></section></div>' +
       (Object.keys(bd).length ? '<section class="panel"><div class="panel-head"><div><h2>Where views come from</h2><p>Last 30 days</p></div></div>' +
-        ['traffic_source', 'search_term', 'external_site', 'playback_location', 'age_gender', 'country', 'device_os', 'device'].filter(function (k) { return bd[k] && bd[k].length; })
+        ['traffic_source', 'search_term', 'external_site', 'playback_location', 'age_gender', 'country', 'device_os', 'device', 'ig_country', 'ig_city', 'ig_age', 'ig_gender'].filter(function (k) { return bd[k] && bd[k].length; })
           .map(function (k) { return breakdownHTML(k, bd[k]); }).join('') + '</section>' : '') +
       (d.playlists && d.playlists.length ? '<section class="panel"><div class="panel-head"><div><h2>Playlists</h2><p>' + d.playlists.length + ' on this channel</p></div></div>' +
         d.playlists.map(function (p) {
@@ -605,6 +608,12 @@
       '<div><b>' + (u.duration_seconds ? fmtDur(u.duration_seconds) : '—') + '</b><span>length</span></div>' +
       '<div><b>' + (u.category ? esc(u.category) : '—') + '</b><span>category</span></div>' +
       '</div>' +
+      ((u.reach || u.total_interactions) ? '<div class="chstats" style="margin-top:14px">' +
+        '<div><b>' + num(u.reach) + '</b><span>reach</span></div>' +
+        '<div><b>' + num(u.total_interactions) + '</b><span>interactions</span></div>' +
+        '<div><b>' + num(u.saves) + '</b><span>saves</span></div>' +
+        '<div><b>' + (u.skip_rate ? pct(u.skip_rate) : '—') + '</b><span>skip rate</span></div>' +
+        '</div>' : '') +
       ((u.clicks || u.reactions) ? '<div class="chstats" style="margin-top:14px">' +
         '<div><b>' + num(u.clicks) + '</b><span>clicks</span></div>' +
         '<div style="grid-column:span 3"><b style="font-size:14px">' + (u.reactions ? esc(u.reactions) : '—') + '</b><span>reactions</span></div>' +

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270102-1000';
+  const BUILD = '20270102-1100';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -156,7 +156,9 @@
       '<span class="synced off" id="synced"></span>' +
       '<div class="searchwrap"><div class="search">' + ICON.search +
         '<input id="gsearch" type="search" placeholder="Search uploads" autocomplete="off" spellcheck="false" aria-label="Search uploads">' +
+        '<button class="sp-cancel" id="sp-cancel" type="button">Cancel</button>' +
         '</div><div class="searchpop off" id="gsearch-pop"></div></div>' +
+      '<button class="iconbtn m-search" id="m-search" aria-label="Search uploads">' + ICON.search + '</button>' +
       '<button class="iconbtn" aria-label="Notifications">' + ICON.bell + '</button>' +
       '<a class="btn btn-primary" href="/log-upload.html">' + ICON.plus + '<span>Schedule upload</span></a>';
 
@@ -169,7 +171,13 @@
       const f = { channel: '', from: '', to: '' };   // filters kept for this page view
       let channels = null, timer = null, seq = 0;
 
-      function close() { pop.classList.add('off'); pop.innerHTML = ''; }
+      function close() {
+        pop.classList.add('off'); pop.innerHTML = '';
+        if (!inp.value.trim()) document.body.classList.remove('search-open');
+      }
+      function closeMobile() {
+        inp.value = ''; close(); document.body.classList.remove('search-open'); inp.blur();
+      }
 
       function query() {
         const p = new URLSearchParams();
@@ -244,9 +252,20 @@
       });
       inp.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' && inp.value.trim()) location.href = '/uploads.html?' + query();
-        if (e.key === 'Escape') { inp.value = ''; close(); inp.blur(); }
+        if (e.key === 'Escape') closeMobile();
       });
-      document.addEventListener('click', function (e) { if (!e.target.closest('.searchwrap')) close(); });
+      const cancel = document.getElementById('sp-cancel');
+      if (cancel) cancel.addEventListener('click', closeMobile);
+      const mBtn2 = document.getElementById('m-search');
+      if (mBtn2) mBtn2.addEventListener('click', function () {
+        document.body.classList.add('search-open');
+        inp.focus();
+        if (inp.value.trim()) run();
+      });
+      document.addEventListener('click', function (e) {
+        if (e.target.closest('.searchwrap') || e.target.closest('#m-search')) return;
+        close();
+      });
       inp.addEventListener('focus', function () { if (inp.value.trim()) run(); });
     })();
 
@@ -434,8 +453,6 @@
       : '';
     c.innerHTML =
       '<div class="filters">' +
-      '<div class="searchwrap"><div class="search usearch">' + ICON.search +
-        '<input id="usearch" type="search" placeholder="Search uploads" autocomplete="off" spellcheck="false" value="' + esc(state.q) + '" aria-label="Search uploads"></div></div>' +
       '<div class="seg" id="seg-platform"><button class="on" data-v="">All</button><button data-v="youtube">YouTube</button><button data-v="instagram">Instagram</button><button data-v="facebook">Facebook</button></div>' +
       '<div class="seg" id="seg-status"><button class="on" data-v="">Any status</button><button data-v="published">Published</button><button data-v="scheduled">Scheduled</button><button data-v="draft">Draft</button></div>' +
       chPick +
@@ -491,20 +508,6 @@
     if (upFrom) upFrom.onchange = function () { state.from = this.value; syncUrl(); load(); };
     if (upTo) upTo.onchange = function () { state.to = this.value; syncUrl(); load(); };
 
-    const us = document.getElementById('usearch');
-    if (us) {
-      let t = null;
-      us.addEventListener('input', function () {
-        clearTimeout(t);
-        t = setTimeout(function () {
-          state.q = us.value.trim();
-          const u = new URL(location.href);
-          if (state.q) u.searchParams.set('q', state.q); else u.searchParams.delete('q');
-          history.replaceState(null, '', u.toString());
-          load();
-        }, 160);
-      });
-    }
     await load();
   };
 

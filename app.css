@@ -95,6 +95,8 @@ h1,h2,h3{letter-spacing:-.01em}
 .sp-all{display:block;padding:8px 9px;font-size:11.5px;color:var(--accent);text-decoration:none;
   border-top:1px solid var(--line);margin-top:4px}
 .sp-empty{padding:10px 9px;font-size:12px;color:var(--muted)}
+.m-search{display:none}
+.sp-cancel{display:none}
 .sp-filters{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 6px 8px;
   border-bottom:1px solid var(--line);margin-bottom:4px}
 .sp-sel,.sp-date{height:28px;border:1px solid var(--line);border-radius:8px;background:var(--paper);
@@ -105,9 +107,20 @@ h1,h2,h3{letter-spacing:-.01em}
   cursor:pointer;padding:0 4px}
 .filters .sp-date{height:30px}
 @media (max-width:760px){
-  .searchwrap{position:static}
-  .searchpop{top:58px;left:12px;right:12px;width:auto}
-  .search.usearch{display:flex;width:100%}
+  /* the topbar search is an icon on mobile; tapping it expands into a full-width bar */
+  .searchwrap{position:absolute;left:10px;right:10px;top:8px;height:40px;z-index:45;opacity:0;
+    transform:scale(.96);transform-origin:right center;pointer-events:none;
+    transition:opacity .18s ease,transform .18s ease}
+  body.search-open .searchwrap{opacity:1;transform:none;pointer-events:auto}
+  body.search-open .topbar h1,body.search-open .topbar .synced,
+  body.search-open .topbar .iconbtn,body.search-open .topbar .btn{opacity:0;pointer-events:none}
+  body.search-open .searchwrap .search{display:flex;width:100%;height:40px;background:var(--panel)}
+  body.search-open .sp-cancel{display:block;border:0;background:none;font:inherit;font-size:12px;
+    color:var(--accent);padding:0 2px;cursor:pointer}
+  .searchpop{top:calc(100% + 6px);left:0;right:0;width:auto;max-width:none}
+  body.search-open .searchpop{position:fixed;top:56px;left:0;right:0;bottom:0;width:auto;max-width:none;
+    border-radius:0;border-left:0;border-right:0;border-bottom:0;box-shadow:none;overflow-y:auto;
+    z-index:44;padding:8px 12px 28px}
 }
 .btn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:9px;
   background:var(--accent);color:#fff;font-size:12.5px;font-weight:600;white-space:nowrap}
@@ -378,6 +391,8 @@ body.menu-open .mnav-back{display:block}
   .m-menu{display:grid}
   body.menu-open .side{display:flex;position:fixed;top:0;left:0;bottom:0;height:100%;width:232px;z-index:61;
     background:#fff;overflow:auto}
+  /* the bottom tab bar already carries these 5 links — the drawer keeps brand, next-up and account */
+  body.menu-open .side .nav{display:none}
   .calwrap{grid-template-columns:minmax(0,1fr)}
   .grid2,.grid3{grid-template-columns:minmax(0,1fr)}
   .formwrap{grid-template-columns:minmax(0,1fr)}
@@ -389,7 +404,8 @@ body.menu-open .mnav-back{display:block}
   .topbar{height:56px;padding:0 14px;gap:9px}
   .topbar h1{font-size:15px}
   .search{display:none}
-  .topbar .iconbtn:not(.m-menu){display:none}
+  .topbar .iconbtn:not(.m-menu):not(.m-search){display:none}
+  .topbar .iconbtn.m-search{display:grid}
   .btn{height:32px;padding:0 11px;font-size:12px}
   .btn span{display:none}
   .content{padding:14px 14px 84px;gap:12px}

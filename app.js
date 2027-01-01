@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270102-1400';
+  const BUILD = '20270102-1500';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -455,7 +455,7 @@
       channel: us0.get('channel') || '',
       from: us0.get('from') || '', to: us0.get('to') || '',
       q: us0.get('q') || '',
-      items: [], total: 0, loading: false
+      items: [], total: 0, channelTotals: {}, loading: false
     };
     const c = $('#content');
     const chs = await api('/api/channels');
@@ -502,23 +502,57 @@
       rows.forEach(function (u) {
         const k = String(u.channel_id || 'none');
         let g = byKey.get(k);
-        if (!g) { g = { name: u.channel || 'Unknown channel', platform: u.platform, items: [] }; byKey.set(k, g); groups.push(g); }
+        if (!g) { g = { id: k, name: u.channel || 'Unknown channel', platform: u.platform, items: [] }; byKey.set(k, g); groups.push(g); }
         g.items.push(u);
       });
       groups.sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
       $('#rows').innerHTML = groups.map(function (g) {
+        const total = Number(state.channelTotals[g.id] || g.items.length);
+        const left = total - g.items.length;
         return '<div class="chgroup">' +
           '<div class="chgroup-head">' + dot(g.platform) + '<b>' + esc(g.name) + '</b>' +
-          '<span>' + g.items.length + ' shown</span></div>' +
-          g.items.map(rowHTML).join('') + '</div>';
+          '<span>' + g.items.length + ' of ' + total + ' shown</span></div>' +
+          g.items.map(rowHTML).join('') +
+          (left > 0
+            ? '<div class="morewrap"><button class="btn btn-ghost btn-line up-more" data-ch="' + esc(g.id) + '">Load ' +
+              Math.min(5, left) + ' more<span> · ' + left + ' left</span></button></div>'
+            : '') +
+          '</div>';
       }).join('');
+      $$('#rows .up-more').forEach(function (b) {
+        b.onclick = function () { loadMore(b.dataset.ch); };
+      });
       $('#count').textContent = 'Showing ' + rows.length + ' of ' + state.total + ' upload' + (state.total === 1 ? '' : 's');
-      const left = state.total - rows.length;
-      $('#morewrap').innerHTML = left > 0
-        ? '<button class="btn btn-ghost btn-line" id="up-more">Load ' + Math.min(5, left) + ' more<span> · ' + left + ' left</span></button>'
-        : '';
-      const more = document.getElementById('up-more');
-      if (more) more.onclick = function () { load(false); };
+      $('#morewrap').innerHTML = '';
+    }
+
+    function queryParams() {
+      const q = new URLSearchParams();
+      if (state.platform) q.set('platform', state.platform);
+      if (state.status) q.set('status', state.status);
+      if (state.channel) q.set('channel', state.channel);
+      if (state.q) q.set('q', state.q);
+      if (state.from) q.set('from', state.from);
+      if (state.to) q.set('to', state.to);
+      return q;
+    }
+
+    // load the next 5 uploads of ONE channel (keeps the other groups as they are)
+    async function loadMore(chId) {
+      if (state.loading) return;
+      state.loading = true;
+      const loaded = state.items.filter(function (u) { return String(u.channel_id) === String(chId); }).length;
+      const q = queryParams();
+      q.set('channel', chId);
+      q.set('limit', '5');
+      q.set('offset', String(loaded));
+      try {
+        const d = await api('/api/uploads?' + q.toString());
+        state.items = state.items.concat(d.uploads || []);
+        if (d.channelTotals) state.channelTotals = Object.assign({}, state.channelTotals, d.channelTotals);
+        render();
+      } catch (e) { alert(e.message); }
+      state.loading = false;
     }
 
     async function load(reset) {
@@ -526,18 +560,13 @@
       state.loading = true;
       try {
         if (reset) { state.items = []; state.total = 0; }
-        const q = new URLSearchParams();
-        if (state.platform) q.set('platform', state.platform);
-        if (state.status) q.set('status', state.status);
-        if (state.channel) q.set('channel', state.channel);
-        if (state.q) q.set('q', state.q);
-        if (state.from) q.set('from', state.from);
-        if (state.to) q.set('to', state.to);
-        q.set('limit', state.items.length ? 5 : 10);   // first 10, then 5 at a time
-        q.set('offset', state.items.length);
+        const q = queryParams();
+        q.set('limit', '10');           // first 10 overall; each channel then pages 5 at a time
+        q.set('offset', '0');
         const d = await api('/api/uploads?' + q.toString());
-        state.items = state.items.concat(d.uploads || []);
+        state.items = d.uploads || [];
         state.total = Number(d.total || state.items.length);
+        state.channelTotals = d.channelTotals || {};
         render();
       } catch (e) {
         $('#rows').innerHTML = '<p class="note-line" style="padding:14px 2px">Could not load uploads: ' + esc(e.message) + '</p>';

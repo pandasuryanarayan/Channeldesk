@@ -608,3 +608,8 @@ body.menu-open .mnav-back{display:block}
 }
 .vhead .btn{margin-left:auto;flex:0 0 auto}
 a.brand{text-decoration:none;color:inherit;cursor:pointer}
+
+/* mobile: label the views cell too (header is hidden) */
+@media (max-width:640px){
+  .trow .c-views::before{content:'Views: ';color:var(--muted);font-family:"Inter",system-ui,sans-serif;font-weight:400;font-size:11.5px}
+}

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270102-0230';
+  const BUILD = '20270102-0300';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -759,7 +759,9 @@
           });
           if (fresh) {
             clearInterval(timer);
-            note.innerHTML = '<span>Synced — ' + esc(ok) + ' is up to date. <a class="link" href="/channel.html?id=' + mine[0].id + '">Open the channel →</a></span>';
+            const url = '/channel.html?id=' + mine[0].id;
+            note.innerHTML = '<span>Synced — ' + esc(ok) + ' is up to date. Opening the channel… <a class="link" href="' + url + '">Open now →</a></span>';
+            setTimeout(function () { location.href = url; }, 2200);
             return;
           }
         } catch (e) { /* keep polling */ }

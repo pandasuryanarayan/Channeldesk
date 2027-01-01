@@ -369,7 +369,24 @@ input.inp:focus,select.inp:focus,textarea.inp:focus{outline:2px solid var(--soft
 .cmtime{font-size:11px;color:var(--muted)}
 
 /* ---------- login ---------- */
-.auth{min-height:100vh;display:grid;grid-template-columns:1.05fr 1fr}
+.auth{min-height:calc(100vh - 46px);display:grid;grid-template-columns:1.05fr 1fr}
+.auth-copy{height:46px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:11px;
+  color:var(--muted);border-top:1px solid var(--line);background:var(--panel)}
+.auth-copy a{color:var(--muted);text-decoration:none}
+.auth-copy a:hover{color:var(--accent)}
+.legal a{color:var(--accent);text-decoration:none}
+.legal a:hover{text-decoration:underline}
+
+/* ---------- legal pages ---------- */
+.legalpage{max-width:760px;margin:0 auto;padding:40px 20px 80px}
+.legalpage h1{font-size:26px;font-weight:700;letter-spacing:-.02em;margin:14px 0 2px}
+.legalpage h2{font-size:14.5px;font-weight:600;margin:26px 0 6px;color:var(--ink)}
+.legalpage p,.legalpage li{font-size:13.5px;line-height:1.65;color:#3A414B}
+.legalpage p{margin:6px 0}
+.legalpage ul{margin:6px 0 0 18px;padding:0}
+.legalpage li{margin:4px 0}
+.legalpage b{font-weight:600;color:var(--ink)}
+.legalupd{font-size:12px;color:var(--faint)}
 .auth-left{background:var(--ink);color:#fff;padding:44px;display:flex;flex-direction:column;justify-content:space-between;gap:26px}
 .auth-left .brand{color:#fff;padding:0}
 .brand-chip{display:inline-flex;align-items:center;background:#fff;border-radius:12px;padding:8px 12px;align-self:flex-start}

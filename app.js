@@ -500,7 +500,7 @@
       '<div class="chstats">' +
       '<div><b>' + shortNum(ch.followers) + '</b><span>' + (isYt ? 'subscribers' : 'followers') + '</span></div>' +
       '<div><b>' + num(ch.uploads_month) + '</b><span>uploads this month</span></div>' +
-      '<div><b>' + num(isYt ? ins.views : ins.reach) + '</b><span>' + (isYt ? 'views · last 30 days' : 'reach · last 30 days') + '</span></div>' +
+      '<div><b>' + num(ins.views || (isYt ? 0 : ins.reach)) + '</b><span>views · last 30 days</span></div>' +
       '<div><b>' + (ch.last_upload ? fmtDate(ch.last_upload) : '—') + '</b><span>last upload</span></div>' +
       '</div></section>' +
       '<div class="grid2">' +
@@ -518,11 +518,12 @@
           irow('Shares', num(ins.shares)) +
           irow('Subscribers', '+' + num(ins.subscribers_gained) + ' / -' + num(ins.subscribers_lost)) +
           irow('Revenue', moneyIn(ins.revenue_cents, ch.currency))
-        : irow('Reach', num(ins.reach)) +
+        : irow('Views', num(ins.views)) +
           irow('Profile views', num(ins.profile_views)) +
           irow('Engagements', num(ins.engagements)) +
-          irow('Watch time', num(Math.round(Number(ins.watch_time_seconds || 0) / 3600)) + ' hrs') +
-          irow('Revenue', moneyIn(ins.revenue_cents, ch.currency))) +
+          irow('Likes', num(ins.likes)) +
+          irow('Comments', num(ins.comments)) +
+          irow('Shares', num(ins.shares))) +
       '</div></section></div>' +
       (Object.keys(bd).length ? '<section class="panel"><div class="panel-head"><div><h2>Where views come from</h2><p>Last 30 days</p></div></div>' +
         ['traffic_source', 'search_term', 'external_site', 'playback_location', 'age_gender', 'country', 'device_os', 'device'].filter(function (k) { return bd[k] && bd[k].length; })

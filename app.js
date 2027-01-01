@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270102-0800';
+  const BUILD = '20270102-0900';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -159,46 +159,89 @@
       const inp = document.getElementById('gsearch');
       const pop = document.getElementById('gsearch-pop');
       if (!inp || !pop) return;
-      let timer = null, seq = 0;
+
+      const f = { channel: '', from: '', to: '' };   // filters kept for this page view
+      let channels = null, timer = null, seq = 0;
+
       function close() { pop.classList.add('off'); pop.innerHTML = ''; }
-      function openResults(d) {
-        const list = d.uploads || [];
-        if (!inp.value.trim()) { close(); return; }
-        pop.innerHTML = list.length
-          ? list.slice(0, 8).map(function (u) {
-              return '<a class="sp-row" href="/video.html?id=' + u.id + '">' +
-                '<span class="sp-dot ' + (u.platform || '') + '"></span>' +
-                '<span class="sp-txt"><b>' + esc(u.title || 'Untitled') + '</b>' +
-                '<span>' + esc((u.channel || '') + (u.publish_at ? ' · ' + fmtDate(u.publish_at) : '')) + '</span></span>' +
-                '<span class="sp-v">' + (u.status === 'published' ? num(u.views) : '—') + '</span></a>';
-            }).join('') +
-            (d.total > 8 ? '<a class="sp-all" href="/uploads.html?q=' + encodeURIComponent(inp.value.trim()) + '">All ' + d.total + ' results →</a>' : '')
-          : '<div class="sp-empty">No uploads match "' + esc(inp.value.trim()) + '"</div>';
-        pop.classList.remove('off');
+
+      function query() {
+        const p = new URLSearchParams();
+        p.set('q', inp.value.trim());
+        if (f.channel) p.set('channel', f.channel);
+        if (f.from) p.set('from', f.from);
+        if (f.to) p.set('to', f.to);
+        return p.toString();
       }
+
+      function filtersHTML() {
+        return '<div class="sp-filters">' +
+          '<select id="sp-ch" class="sp-sel" aria-label="Filter by channel"><option value="">All channels</option>' +
+            (channels || []).map(function (c) {
+              return '<option value="' + c.id + '"' + (String(c.id) === String(f.channel) ? ' selected' : '') + '>' +
+                esc(chLabel(c)) + '</option>';
+            }).join('') +
+          '</select>' +
+          '<label class="sp-datewrap">From <input type="date" id="sp-from" class="sp-date" value="' + esc(f.from) + '"></label>' +
+          '<label class="sp-datewrap">To <input type="date" id="sp-to" class="sp-date" value="' + esc(f.to) + '"></label>' +
+          ((f.channel || f.from || f.to) ? '<button class="sp-clear" id="sp-clear" type="button">Clear</button>' : '') +
+        '</div>';
+      }
+
+      function resultsHTML(d) {
+        const list = d.uploads || [];
+        if (!list.length) {
+          return '<div class="sp-empty">No uploads match' + (d.q ? ' "' + esc(d.q) + '"' : '') +
+            ((f.channel || f.from || f.to) ? ' with these filters' : '') + '</div>';
+        }
+        return list.slice(0, 8).map(function (u) {
+          return '<a class="sp-row" href="/video.html?id=' + u.id + '">' +
+            '<span class="sp-dot ' + (u.platform || '') + '"></span>' +
+            '<span class="sp-txt"><b>' + esc(u.title || 'Untitled') + '</b>' +
+            '<span>' + esc((u.channel || '') + (u.publish_at ? ' · ' + fmtDate(u.publish_at) : '')) + '</span></span>' +
+            '<span class="sp-v">' + (u.status === 'published' ? num(u.views) : '—') + '</span></a>';
+        }).join('') +
+        (d.total > 8 ? '<a class="sp-all" href="/uploads.html?' + query() + '">All ' + d.total + ' results →</a>' : '');
+      }
+
+      function bindFilters() {
+        const ch = document.getElementById('sp-ch');
+        const from = document.getElementById('sp-from');
+        const to = document.getElementById('sp-to');
+        const clear = document.getElementById('sp-clear');
+        if (ch) ch.onchange = function () { f.channel = this.value; run(); };
+        if (from) from.onchange = function () { f.from = this.value; run(); };
+        if (to) to.onchange = function () { f.to = this.value; run(); };
+        if (clear) clear.onclick = function () { f.channel = ''; f.from = ''; f.to = ''; run(); };
+      }
+
+      async function run() {
+        if (!inp.value.trim()) { close(); return; }
+        const my = ++seq;
+        try {
+          if (!channels) {
+            const c = await api('/api/channels').catch(function () { return { channels: [] }; });
+            channels = c.channels || [];
+          }
+          const d = await api('/api/search?' + query());
+          if (my !== seq) return;
+          pop.innerHTML = filtersHTML() + resultsHTML(d);
+          bindFilters();
+          pop.classList.remove('off');
+        } catch (e) { close(); }
+      }
+
       inp.addEventListener('input', function () {
-        const q = inp.value.trim();
         clearTimeout(timer);
-        if (!q) { close(); return; }
-        timer = setTimeout(async function () {
-          const my = ++seq;
-          try {
-            const d = await api('/api/search?q=' + encodeURIComponent(q));
-            if (my === seq) openResults(d);
-          } catch (e) { close(); }
-        }, 140);
+        if (!inp.value.trim()) { close(); return; }
+        timer = setTimeout(run, 140);
       });
       inp.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') {
-          const q = inp.value.trim();
-          if (q) location.href = '/uploads.html?q=' + encodeURIComponent(q);
-        }
+        if (e.key === 'Enter' && inp.value.trim()) location.href = '/uploads.html?' + query();
         if (e.key === 'Escape') { inp.value = ''; close(); inp.blur(); }
       });
-      document.addEventListener('click', function (e) {
-        if (!e.target.closest('.searchwrap')) close();
-      });
-      inp.addEventListener('focus', function () { if (inp.value.trim()) inp.dispatchEvent(new Event('input')); });
+      document.addEventListener('click', function (e) { if (!e.target.closest('.searchwrap')) close(); });
+      inp.addEventListener('focus', function () { if (inp.value.trim()) run(); });
     })();
 
     // mobile bottom tab bar (the sidebar is hidden under 900px)
@@ -367,14 +410,20 @@
   };
 
   pages.uploads = async function () {
-    const state = { platform: '', status: '', channel: '', q: new URLSearchParams(location.search).get('q') || '' };
+    const us0 = new URLSearchParams(location.search);
+    const state = {
+      platform: '', status: '',
+      channel: us0.get('channel') || '',
+      from: us0.get('from') || '', to: us0.get('to') || '',
+      q: us0.get('q') || ''
+    };
     const c = $('#content');
     const chs = await api('/api/channels');
     const chPick = chs.channels.length > 1
       ? '<label class="chpick">Channel: <select id="ch-sel">' +
         '<option value="">All channels</option>' +
         chs.channels.map(function (x) {
-          return '<option value="' + x.id + '">' + esc(chLabel(x)) + '</option>';
+          return '<option value="' + x.id + '"' + (String(x.id) === String(state.channel) ? ' selected' : '') + '>' + esc(chLabel(x)) + '</option>';
         }).join('') + '</select></label>'
       : '';
     c.innerHTML =
@@ -384,6 +433,8 @@
       '<div class="seg" id="seg-platform"><button class="on" data-v="">All</button><button data-v="youtube">YouTube</button><button data-v="instagram">Instagram</button><button data-v="facebook">Facebook</button></div>' +
       '<div class="seg" id="seg-status"><button class="on" data-v="">Any status</button><button data-v="published">Published</button><button data-v="scheduled">Scheduled</button><button data-v="draft">Draft</button></div>' +
       chPick +
+      '<label class="chpick">From <input type="date" id="up-from" class="sp-date" value="' + esc(state.from) + '"></label>' +
+      '<label class="chpick">To <input type="date" id="up-to" class="sp-date" value="' + esc(state.to) + '"></label>' +
       '<span class="count" id="count"></span></div>' +
       '<section class="panel tblpanel"><div class="thead t4"><span>Video</span><span>Channel</span><span style="text-align:right">Views</span><span style="text-align:right">Status</span></div>' +
       '<div id="rows"></div></section>';
@@ -394,6 +445,8 @@
       if (state.status) q.set('status', state.status);
       if (state.channel) q.set('channel', state.channel);
       if (state.q) q.set('q', state.q);
+      if (state.from) q.set('from', state.from);
+      if (state.to) q.set('to', state.to);
       const d = await api('/api/uploads?' + q.toString());
       $('#count').textContent = d.uploads.length + ' upload' + (d.uploads.length === 1 ? '' : 's');
       $('#rows').innerHTML = d.uploads.length ? d.uploads.map((u) =>
@@ -419,7 +472,18 @@
       state.status = b.dataset.v; load();
     });
     const upCh = document.getElementById('ch-sel');
-    if (upCh) upCh.onchange = function () { state.channel = this.value; load(); };
+    if (upCh) upCh.onchange = function () { state.channel = this.value; syncUrl(); load(); };
+
+    const upFrom = document.getElementById('up-from');
+    const upTo = document.getElementById('up-to');
+    function syncUrl() {
+      const u = new URL(location.href);
+      const set = function (k, v) { if (v) u.searchParams.set(k, v); else u.searchParams.delete(k); };
+      set('q', state.q); set('channel', state.channel); set('from', state.from); set('to', state.to);
+      history.replaceState(null, '', u.toString());
+    }
+    if (upFrom) upFrom.onchange = function () { state.from = this.value; syncUrl(); load(); };
+    if (upTo) upTo.onchange = function () { state.to = this.value; syncUrl(); load(); };
 
     const us = document.getElementById('usearch');
     if (us) {

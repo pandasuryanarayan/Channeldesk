@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270102-0130';
+  const BUILD = '20270102-0230';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -728,7 +728,7 @@
     const err = q.get('error');
 
     c.innerHTML =
-      (ok ? '<div class="setupnote" style="margin-top:0"><span>Connected ' + esc(ok) + ' — syncing your uploads and analytics now. Open the channel in a few seconds to see them.</span></div>' : '') +
+      (ok ? '<div class="setupnote" id="conn-note" style="margin-top:0"><span>Connected ' + esc(ok) + ' — syncing your uploads and analytics…</span></div>' : '') +
       (err ? '<div class="setupnote" style="margin-top:0"><span>Connection failed: ' + esc(err) + '</span></div>' : '') +
       '<section class="panel"><div class="panel-head"><div><h2>Connect a channel</h2><p>One sign-in per platform — read-only access</p></div></div>' +
       '<div class="conn">' +
@@ -742,6 +742,33 @@
         '<div class="cmain"><b>' + esc(ch.name) + '</b><span>' + esc(ch.handle || '') + '</span></div>' +
         '<div class="cact"><span class="pill ok">Connected</span><a class="link" href="/channel.html?id=' + ch.id + '">Open</a></div></div>').join('') + '</div>'
         : '<p class="note-line">Nothing connected yet.</p>') + '</section>';
+
+    // After a connect the first sync runs in the background — watch for it to land,
+    // so the page tells the truth instead of leaving the user with empty numbers.
+    if (ok) {
+      const note = document.getElementById('conn-note');
+      let tries = 0;
+      const timer = setInterval(async function () {
+        tries++;
+        try {
+          const r = await api('/api/channels');
+          const mine = (r.channels || []).filter(function (x) { return x.platform === ok; });
+          const fresh = mine.some(function (x) {
+            const t = x.last_synced_at ? new Date(x.last_synced_at).getTime() : 0;
+            return Date.now() - t < 5 * 60 * 1000;
+          });
+          if (fresh) {
+            clearInterval(timer);
+            note.innerHTML = '<span>Synced — ' + esc(ok) + ' is up to date. <a class="link" href="/channel.html?id=' + mine[0].id + '">Open the channel →</a></span>';
+            return;
+          }
+        } catch (e) { /* keep polling */ }
+        if (tries >= 30) {
+          clearInterval(timer);
+          note.innerHTML = '<span>Still syncing — the first sync can take a minute. Refresh the page in a moment.</span>';
+        }
+      }, 3000);
+    }
   };
 
   function connectRow(platform, name, desc, href) {

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270102-0900';
+  const BUILD = '20270102-1000';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -106,7 +106,8 @@
     menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.6 4.6"/></svg>',
     arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 16.5 16.5 7.5M9.5 7.5h7v7"/></svg>',
-    dots: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5.5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="18.5" r="1.3"/></svg>'
+    dots: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5.5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="18.5" r="1.3"/></svg>',
+    logout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5h3.2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-3.2"/><path d="M10 8.2 13.8 12 10 15.8"/><path d="M13.8 12H4.5"/></svg>'
   };
 
   const NAV = [
@@ -139,10 +140,15 @@
       NAV.map((n) => '<a class="' + (n[0] === page ? 'on' : '') + '" href="' + n[3] + '">' + ICON[n[2]] + '<span>' + n[1] + '</span></a>').join('') +
       '</nav>' +
       '<div class="sidenote"><span class="k">Next up</span><b id="nextup-title">—</b><span class="m" id="nextup-meta">—</span></div>' +
-      '<div class="sidefoot"><span class="avatar">' + esc((user && user.name ? user.name : 'U').slice(0, 2).toUpperCase()) + '</span>' +
-      '<span class="who"><b>' + esc((user && user.name) || 'Signed in') + '</b><span id="user-channels">—</span></span>' +
-      '<a class="signout" id="signout" href="' + esc(API_BASE) + '/auth/logout" title="Sign out">Sign out</a></div>' +
-      '<div class="sidebuild">v0.2.0 · build ' + BUILD + '</div>';
+      '<div class="sidefoot">' +
+        '<div class="acct">' +
+          '<span class="avatar">' + esc((user && user.name ? user.name : 'U').slice(0, 2).toUpperCase()) + '</span>' +
+          '<span class="who"><b title="' + esc((user && user.name) || 'Signed in') + '">' + esc((user && user.name) || 'Signed in') + '</b>' +
+          '<span id="user-channels">—</span></span>' +
+          '<a class="signout" id="signout" href="' + esc(API_BASE) + '/auth/logout" title="Sign out" aria-label="Sign out">' + ICON.logout + '</a>' +
+        '</div>' +
+        '<div class="sidebuild"><span>v0.2.0</span><i></i><span>build ' + BUILD + '</span></div>' +
+      '</div>';
 
     top.innerHTML =
       '<button class="iconbtn m-menu" aria-label="Menu">' + ICON.menu + '</button>' +

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270102-0430';
+  const BUILD = '20270102-0500';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -566,21 +566,20 @@
     $('#sync-btn').onclick = async function () {
       const btn = this;
       btn.disabled = true; btn.textContent = 'Syncing…';
-      const before = ch.last_synced_at || null;
-      try {
-        await api('/api/channels/' + ch.id + '/sync', { method: 'POST' });
-      } catch (e) { alert(e.message); btn.disabled = false; btn.textContent = 'Sync now'; return; }
-      // the sync runs in the background — wait for last_synced_at to move, then reload
+      // the sync runs as a background job — poll its status, then reload
+      let jobId = null;
+      try { const r = await api('/api/channels/' + ch.id + '/sync', { method: 'POST' }); jobId = r.jobId; }
+      catch (e) { alert(e.message); btn.disabled = false; btn.textContent = 'Sync now'; return; }
       let tries = 0;
       const timer = setInterval(async function () {
         tries++;
         try {
-          const r = await api('/api/channels/' + ch.id);
-          const now = (r.channel && r.channel.last_synced_at) || null;
-          if (now && now !== before) { clearInterval(timer); location.reload(); return; }
+          const j = await api('/api/jobs/' + jobId);
+          if (j.status === 'done') { clearInterval(timer); location.reload(); return; }
+          if (j.status === 'failed') { clearInterval(timer); btn.disabled = false; btn.textContent = 'Sync now'; alert('Sync failed: ' + (j.error || 'unknown error')); return; }
         } catch (e) { /* keep polling */ }
-        if (tries >= 40) { clearInterval(timer); btn.disabled = false; btn.textContent = 'Sync now'; alert('Still syncing — refresh the page in a moment.'); }
-      }, 2500);
+        if (tries >= 90) { clearInterval(timer); btn.disabled = false; btn.textContent = 'Sync now'; alert('Still syncing — refresh the page in a moment.'); }
+      }, 2000);
     };
     $('#disconnect').onclick = async function () {
       if (!confirm('Disconnect ' + ch.name + '? Its synced uploads and analytics will be removed from ChannelDesk.')) return;
@@ -732,19 +731,21 @@
       rb.onclick = async function () {
         rb.disabled = true; rb.textContent = 'Refreshing…';
         try {
-          await api('/api/refresh', { method: 'POST' });
+          const r0 = await api('/api/refresh', { method: 'POST' });
           mark();
-          // the refresh runs in the background — reload once the syncs land
+          // one background job per channel — reload once they all finish
+          const jobIds = (r0 && r0.jobs) || [];
           let tries = 0;
           const timer = setInterval(async function () {
             tries++;
             try {
-              const r = await api('/api/channels');
-              const fresh = (r.channels || []).some(function (c) {
-                return c.last_synced_at && (Date.now() - new Date(c.last_synced_at).getTime()) < 120000;
-              });
-              if (fresh || tries >= 20) { clearInterval(timer); location.reload(); }
-            } catch (e) { if (tries >= 20) { clearInterval(timer); location.reload(); } }
+              let done = 0;
+              for (const jid of jobIds) {
+                const j = await api('/api/jobs/' + jid);
+                if (j.status === 'done' || j.status === 'failed') done++;
+              }
+              if (done >= jobIds.length || tries >= 30) { clearInterval(timer); location.reload(); }
+            } catch (e) { if (tries >= 30) { clearInterval(timer); location.reload(); } }
           }, 2500);
         } catch (e) {
           alert(e.message);

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUILD = '20270102-1900';
+  const BUILD = '20270102-2000';
   const API_BASE = ((window.CD_CONFIG && window.CD_CONFIG.apiBase) || '').replace(/\/$/, '');
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -1078,7 +1078,8 @@
       '<div class="conn">' +
       connectRow('youtube', 'YouTube', 'All 3 channels on a Google account', API_BASE + '/auth/connect/google') +
       connectRow('facebook', 'Facebook Page', 'Every Page your account manages', API_BASE + '/auth/connect/facebook') +
-      connectRow('instagram', 'Instagram', 'Professional (business or creator) account', API_BASE + '/auth/connect/instagram') +
+      connectRow('instagram', 'Instagram', 'Professional account linked to a Facebook Page', API_BASE + '/auth/connect/instagram') +
+      connectRow('instagram', 'Instagram (no Page)', 'Professional account with no Facebook Page — signs in with Instagram', API_BASE + '/auth/connect/instagram-login') +
       '</div></section>' +
       '<section class="panel"><div class="panel-head"><div><h2>Connected (' + d.channels.length + ')</h2><p>Synced automatically</p></div></div>' +
       (d.channels.length ? '<div class="conn">' + d.channels.map((ch) =>
